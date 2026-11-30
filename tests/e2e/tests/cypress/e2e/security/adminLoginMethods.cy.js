@@ -5,20 +5,21 @@ describe( "Admin login method restrictions", () => {
 		, knownAs : "CP110 NoLogin"
 	};
 
-	beforeEach( () => {
+	before( () => {
 		cy.ensureAdminLoggedInForSettings();
+		cy.createAdminQaUserViaUi( {
+			  loginId               : qa.loginId
+			, email                 : qa.email
+			, knownAs               : qa.knownAs
+			, allowedLoginProviders : "none"
+		} );
+		cy.request( {
+			  url              : "/admin/login/logout/"
+			, failOnStatusCode : false
+		} );
 	} );
 
 	it( "CP-110: no-login user cannot authenticate with preside password (admin)", () => {
-		cy.createAdminQaUserViaUi( {
-			  loginId                : qa.loginId
-			, email                  : qa.email
-			, knownAs                : qa.knownAs
-			, allowedLoginProviders  : "none"
-		} );
-
-		cy.request( "/admin/login/logout/" );
-
 		cy.postAdminLoginAttempt( {
 			  loginId        : qa.loginId
 			, password       : "Password1!"
@@ -47,6 +48,7 @@ describe( "Admin login method restrictions", () => {
 			, knownAs : "CP108 SsoOnly"
 		};
 
+		cy.ensureAdminLoggedInForSettings();
 		cy.createAdminQaUserViaUi( {
 			  loginId               : ssoUser.loginId
 			, email                 : ssoUser.email
@@ -54,7 +56,10 @@ describe( "Admin login method restrictions", () => {
 			, allowedLoginProviders : "sso"
 		} );
 
-		cy.request( "/admin/login/logout/" );
+		cy.request( {
+			  url              : "/admin/login/logout/"
+			, failOnStatusCode : false
+		} );
 
 		cy.postAdminLoginAttempt( {
 			  loginId        : ssoUser.loginId

@@ -172,6 +172,10 @@ component extends="preside.system.base.AdminHandler" {
 			setNextEvent( url=event.buildAdminLink( linkto="login" ) );
 		}
 
+		if ( event.isAdminUser() ) {
+			loginService.logout();
+		}
+
 		if ( loginService.isPasswordResetRateLimited() ) {
 			loginService.runDummyPasswordCheckForTiming();
 		} else {
@@ -179,9 +183,8 @@ component extends="preside.system.base.AdminHandler" {
 			loginService.sendPasswordResetInstructions( rc.loginId ?: "" );
 		}
 
-		setNextEvent( url=event.buildAdminLink( linkTo="login.forgottenPassword" ), persistStruct={
-			message = "PASSWORD_RESET_INSTRUCTIONS_SENT"
-		} );
+		rc.message = "PASSWORD_RESET_INSTRUCTIONS_SENT";
+		event.setView( "/admin/login/forgottenPassword" );
 	}
 
 	public void function resetPassword( event, rc, prc ) {
