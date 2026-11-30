@@ -72,7 +72,33 @@ component extends="coldbox.system.web.services.RoutingService" accessors=true {
 			return;
 		}
 
-		StructDelete( arguments.event.getCollection(), variables.eventName );
+		var rc = arguments.event.getCollection();
+
+		StructDelete( rc, variables.eventName );
+		StructDelete( rc, "handler" );
+		StructDelete( rc, "module" );
+	}
+
+	private struct function _suspendUserSuppliedAction( required any event ) {
+		var rc = arguments.event.getCollection();
+
+		if ( featureService.isFeatureEnabled( "allowDirectEventDispatch" ) || !StructKeyExists( rc, "action" ) ) {
+			return {};
+		}
+
+		var suspended = { action=rc.action };
+
+		StructDelete( rc, "action" );
+
+		return suspended;
+	}
+
+	private void function _restoreUserSuppliedAction( required any event, required struct suspended ) {
+		var rc = arguments.event.getCollection();
+
+		if ( StructKeyExists( arguments.suspended, "action" ) && !StructKeyExists( rc, "action" ) ) {
+			rc.action = arguments.suspended.action;
+		}
 	}
 
 	private void function _detectIncomingSite( event, interceptData ) {
@@ -207,9 +233,12 @@ component extends="coldbox.system.web.services.RoutingService" accessors=true {
 
 		for( var route in _getPresideRoutes() ){
 			if ( route.match( path=path, event=event ) ) {
+				var suspendedAction = _suspendUserSuppliedAction( event );
+
 				route.translate( path=path, event=event );
 
 				_setEventName( event );
+				_restoreUserSuppliedAction( event, suspendedAction );
 
 				_announceInterception( "postRoutePresideSESRequest", interceptData );
 
