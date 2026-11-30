@@ -27,12 +27,22 @@
 
 			mockRequestContext.$( "isBackgroundThread", false );
 			mockRequestContext.$( "getClientIp", "127.0.0.1" );
+			mockLoginSecurityStateDao = getMockBox().createStub();
+			mockLoginSecurityStateDao.$( "selectData", QueryNew( "state_type,state_key,attempt_count,is_locked,window_start,expires" ) );
+			mockLoginSecurityStateDao.$( "insertData" );
+			mockLoginSecurityStateDao.$( "updateData", 0 );
+			mockLoginSecurityStateDao.$( "deleteData", 0 );
+
 			loginService = getMockBox().createMock( object=loginService );
 			loginService.$( "$audit" );
 			loginService.$( "_autoLogin", false );
 			loginService.$( "_deleteRememberMeCookie" );
 			loginService.$( "$getRequestContext", mockRequestContext );
 			loginService.$( "$getPresideSetting", 0 );
+			loginService.$( "$getPresideObject", mockLoginSecurityStateDao );
+			loginService.$property( propertyName="$helpers", mock={ isTrue=function( required any value ) {
+				return IsBoolean( arguments.value ) && arguments.value;
+			} } );
 		</cfscript>
 	</cffunction>
 
@@ -46,6 +56,15 @@
 		<cfscript>
 			sessionStorage.clearAll();
 			request.delete( "__presideCmsAminUserDetails" );
+			loginService.$( "$getPresideSetting", 0 );
+
+			for( var user in testUsers ) {
+				_getPresideObjectService().updateData(
+					  objectName = "security_user"
+					, id         = user.id
+					, data       = { allowed_login_providers="" }
+				);
+			}
 		</cfscript>
 	</cffunction>
 

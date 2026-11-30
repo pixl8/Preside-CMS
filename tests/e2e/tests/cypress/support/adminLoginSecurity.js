@@ -99,6 +99,7 @@ Cypress.Commands.add( "postAdminForgottenPassword", ( { loginId, followRedirect 
 		  url              : "/admin/login/logout/"
 		, failOnStatusCode : false
 	} );
+	Cypress.session.clearAllSavedSessions();
 
 	return cy.request( {
 		  method           : "POST"

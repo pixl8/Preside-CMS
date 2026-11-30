@@ -157,7 +157,7 @@ component extends="preside.system.base.AdminHandler" {
 	}
 
 	public void function forgottenPassword( event, rc, prc ) {
-		if ( event.isAdminUser() ){
+		if ( event.isAdminUser() && !Len( Trim( rc.message ?: "" ) ) ) {
 			_redirectToDefaultAdminEvent( event );
 		}
 		if ( !loginProviderService.isProviderEnabled( "preside" ) ) {
