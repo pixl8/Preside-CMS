@@ -2,7 +2,7 @@
     "web":{
         "rewrites":{
             "config":"urlrewrite.xml",
-            "enable":"true"
+            "enable":true
         },
         "http":{
             "port":"9998"
@@ -12,10 +12,14 @@
         "file":".cfconfig.json"
     },
     "JVM":{
-        "heapSize":"1024"
+        "heapSize":1024
     },
     "interactive":"true",
     "openbrowser":false,
     "trayEnable":false,
-    "trayIcon":"/home/dom/.CommandBox/cfml/modules/preside-commands/_resources/trayicon_hires.png"
+    "trayIcon":"/home/dom/.CommandBox/cfml/modules/preside-commands/_resources/trayicon_hires.png",
+    "engine":"lucee@7.0",
+    "app":{
+        "cfengine":"lucee@7.0"
+    }
 }

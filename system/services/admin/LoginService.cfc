@@ -69,11 +69,46 @@ component displayName="Admin login service" {
 		,          numeric rememberExpiryInDays = 9
 		,          boolean skipPasswordCheck    = false
 		,          boolean recordLogin          = true
+		,          string  loginProvider         = "preside"
 	) {
-		var usr     = _getUserByLoginId( arguments.loginId );
-		var success = usr.recordCount && ( arguments.skipPasswordCheck || _getBCryptService().checkPw( arguments.password, usr.password ) );
+		var ipAddress = _getClientIp();
+		var usr       = _getUserByLoginId( arguments.loginId );
+		var success   = false;
+
+		if ( isLoginLockedOut( loginId=arguments.loginId, ipAddress=ipAddress ) ) {
+			_runDummyPasswordCheck();
+			return false;
+		}
+
+		if ( !_passwordLengthAllowed( arguments.password ) ) {
+			_runDummyPasswordCheck();
+			_recordFailedLoginAttempt( loginId=arguments.loginId, ipAddress=ipAddress, userId=usr.recordCount ? usr.id : "" );
+			return false;
+		}
+
+		if ( !usr.recordCount ) {
+			_runDummyPasswordCheck();
+			_recordFailedLoginAttempt( loginId=arguments.loginId, ipAddress=ipAddress );
+			return false;
+		}
+
+		if ( !isLoginProviderAllowedForUser( userRecord=usr, loginProvider=arguments.loginProvider ) ) {
+			_runDummyPasswordCheck();
+			$audit(
+				  userId = usr.id
+				, source = "login"
+				, action = "login_method_denied"
+				, type   = "user"
+				, detail = { login_provider=arguments.loginProvider }
+			);
+			_recordFailedLoginAttempt( loginId=arguments.loginId, ipAddress=ipAddress, userId=usr.id );
+			return false;
+		}
+
+		success = arguments.skipPasswordCheck || _getBCryptService().checkPw( arguments.password, usr.password ?: "" );
 
 		if ( success ) {
+			_clearLoginLockout( loginId=arguments.loginId, ipAddress=ipAddress );
 			_persistUserSession( usr );
 
 			if ( arguments.recordLogin ) {
@@ -83,13 +118,18 @@ component displayName="Admin login service" {
 			if ( arguments.rememberLogin ) {
 				_setRememberMeCookie( userId=usr.id, loginId=usr.login_id, expiry=arguments.rememberExpiryInDays );
 			}
-		} else if ( usr.recordCount ) {
+
+			if ( arguments.skipPasswordCheck ) {
+				_maybeRestrictToSsoProvider( userRecord=usr, loginProvider=arguments.loginProvider );
+			}
+		} else {
 			$audit(
-				  userId   = usr.id
-				, source   = "login"
-				, action   = "login_failure"
-				, type     = "user"
+				  userId = usr.id
+				, source = "login"
+				, action = "login_failure"
+				, type   = "user"
 			);
+			_recordFailedLoginAttempt( loginId=arguments.loginId, ipAddress=ipAddress, userId=usr.id );
 		}
 
 		return success;
@@ -272,27 +312,171 @@ component displayName="Admin login service" {
 	 */
 	public boolean function sendPasswordResetInstructions( required string loginId ) {
 		var userRecord = _getUserByLoginId( arguments.loginId );
+		var sent       = false;
 
-		if ( userRecord.recordCount ) {
-			var tokenInfo = createLoginResetToken( userRecord.id );
+		if ( userRecord.recordCount && isLoginProviderAllowedForUser( userRecord=userRecord, loginProvider="preside" ) ) {
+			try {
+				var tokenInfo = createLoginResetToken( userRecord.id );
 
-			_getEmailService().send(
-				  template    = "resetCMSPassword"
-				, recipientId = userRecord.id
-				, args        = { resetToken = "#tokenInfo.resetToken#-#tokenInfo.resetKey#" }
+				_getEmailService().send(
+					  template    = "resetCMSPassword"
+					, recipientId = userRecord.id
+					, args        = { resetToken = "#tokenInfo.resetToken#-#tokenInfo.resetKey#" }
+				);
+
+				$audit(
+					  userId   = userRecord.id
+					, source   = "login"
+					, action   = "password_reset_instructions_sent"
+					, type     = "user"
+				);
+
+				sent = true;
+			} catch ( any e ) {
+				$raiseError( e );
+				_runDummyPasswordCheck();
+			}
+		} else {
+			_runDummyPasswordCheck();
+
+			if ( userRecord.recordCount ) {
+				$audit(
+					  userId = userRecord.id
+					, source = "login"
+					, action = "login_method_denied"
+					, type   = "user"
+					, detail = { login_provider="preside", context="password_reset" }
+				);
+			}
+		}
+
+		return sent;
+	}
+
+	public boolean function isPasswordResetRateLimited( string ipAddress=_getClientIp() ) {
+		var maxAttempts = Val( $getPresideSetting( "admin-login-security", "password_reset_max_attempts", 0 ) );
+
+		if ( maxAttempts <= 0 ) {
+			return false;
+		}
+
+		var windowSeconds = Val( $getPresideSetting( "admin-login-security", "password_reset_window_seconds", 300 ) );
+		var state         = _getLoginSecurityState(
+			  stateType = "password_reset_ip"
+			, stateKey  = _loginSecurityStateKey( arguments.ipAddress )
+		);
+
+		if ( !state.recordCount ) {
+			return false;
+		}
+
+		if ( DateDiff( "s", state.window_start, Now() ) >= windowSeconds ) {
+			return false;
+		}
+
+		return Val( state.attempt_count ) >= maxAttempts;
+	}
+
+	public void function recordPasswordResetRequest( string ipAddress=_getClientIp() ) {
+		var maxAttempts = Val( $getPresideSetting( "admin-login-security", "password_reset_max_attempts", 0 ) );
+
+		if ( maxAttempts <= 0 ) {
+			return;
+		}
+
+		var windowSeconds = Val( $getPresideSetting( "admin-login-security", "password_reset_window_seconds", 300 ) );
+		var stateType     = "password_reset_ip";
+		var stateKey      = _loginSecurityStateKey( arguments.ipAddress );
+		var state         = _getLoginSecurityState( stateType=stateType, stateKey=stateKey );
+		var now           = Now();
+		var expires       = DateAdd( "s", windowSeconds, now );
+		var attemptCount  = 1;
+
+		if ( state.recordCount && DateDiff( "s", state.window_start, now ) < windowSeconds ) {
+			attemptCount = Val( state.attempt_count ) + 1;
+			_updateLoginSecurityState(
+				  stateType = stateType
+				, stateKey  = stateKey
+				, data      = {
+					  attempt_count = attemptCount
+					, expires       = expires
+				  }
 			);
+		} else {
+			_upsertLoginSecurityState(
+				  stateType = stateType
+				, stateKey  = stateKey
+				, data      = {
+					  attempt_count = 1
+					, is_locked     = false
+					, window_start  = now
+					, expires       = expires
+				  }
+			);
+		}
 
+		if ( attemptCount >= maxAttempts ) {
 			$audit(
-				  userId   = userRecord.id
-				, source   = "login"
-				, action   = "password_reset_instructions_sent"
-				, type     = "user"
+				  userId = getSystemUserId()
+				, source = "login"
+				, action = "password_reset_rate_limited"
+				, type   = "user"
+				, detail = { ip_address=arguments.ipAddress, count=attemptCount }
 			);
+		}
+	}
 
-			return true;
+	public boolean function isLoginLockedOut( string loginId="", string ipAddress=_getClientIp() ) {
+		var maxAttempts = Val( $getPresideSetting( "admin-login-security", "login_max_attempts", 0 ) );
+
+		if ( maxAttempts <= 0 ) {
+			return false;
+		}
+
+		if ( $helpers.isTrue( $getPresideSetting( "admin-login-security", "login_lockout_by_account", true ) ) && Len( Trim( arguments.loginId ) ) ) {
+			if ( _isLoginSecurityStateLocked( stateType="login_user", stateKey=_loginSecurityStateKey( arguments.loginId ) ) ) {
+				return true;
+			}
+		}
+
+		if ( $helpers.isTrue( $getPresideSetting( "admin-login-security", "login_lockout_by_ip", false ) ) && Len( Trim( arguments.ipAddress ) ) ) {
+			if ( _isLoginSecurityStateLocked( stateType="login_ip", stateKey=_loginSecurityStateKey( arguments.ipAddress ) ) ) {
+				return true;
+			}
 		}
 
 		return false;
+	}
+
+	public void function clearLoginLockout( string loginId="", string ipAddress="" ) {
+		_clearLoginLockout( argumentCollection=arguments );
+	}
+
+	public void function runDummyPasswordCheckForTiming() {
+		_runDummyPasswordCheck();
+	}
+
+	public boolean function isLoginProviderAllowedForUser( required any userRecord, required string loginProvider ) {
+		var allowed = "";
+
+		if ( IsQuery( arguments.userRecord ) ) {
+			if ( !arguments.userRecord.recordCount ) {
+				return false;
+			}
+			allowed = arguments.userRecord.allowed_login_providers ?: "";
+		} else if ( IsStruct( arguments.userRecord ) ) {
+			allowed = arguments.userRecord.allowed_login_providers ?: "";
+		}
+
+		if ( !Len( Trim( allowed ) ) ) {
+			return true;
+		}
+
+		if ( Trim( allowed ) == "none" ) {
+			return false;
+		}
+
+		return ListFindNoCase( allowed, arguments.loginProvider ) > 0;
 	}
 
 	/**
@@ -328,7 +512,7 @@ component displayName="Admin login service" {
 	public boolean function sendWelcomeEmail( required string userId, required string createdBy, string welcomeMessage="" ) {
 		var userRecord = _getUserDao().selectData( id=arguments.userId );
 
-		if ( userRecord.recordCount ) {
+		if ( userRecord.recordCount && isLoginProviderAllowedForUser( userRecord=userRecord, loginProvider="preside" ) ) {
 			var tokenInfo = createLoginResetToken( userRecord.id );
 
 			_getEmailService().send(
@@ -973,6 +1157,213 @@ component displayName="Admin login service" {
 
 	private void function _preventSessionFixation() {
 		_getSessionStorage().rotate();
+	}
+
+	private boolean function _passwordLengthAllowed( required string password ) {
+		var maxLength = Val( $getPresideSetting( "admin-login-security", "max_login_password_length", 72 ) );
+
+		if ( maxLength <= 0 ) {
+			return true;
+		}
+
+		return Len( arguments.password ) <= maxLength;
+	}
+
+	private void function _runDummyPasswordCheck() {
+		_getBCryptService().checkPw( "preside-admin-login-timing", _getDummyPasswordHash() );
+	}
+
+	private string function _getDummyPasswordHash() {
+		if ( !Len( Trim( variables._dummyPasswordHash ?: "" ) ) ) {
+			variables._dummyPasswordHash = _getBCryptService().hashPw( "preside-admin-login-timing" );
+		}
+
+		return variables._dummyPasswordHash;
+	}
+
+	private void function _recordFailedLoginAttempt(
+		  string loginId   = ""
+		, string ipAddress = ""
+		, string userId    = ""
+	) {
+		var maxAttempts = Val( $getPresideSetting( "admin-login-security", "login_max_attempts", 0 ) );
+
+		if ( maxAttempts <= 0 ) {
+			return;
+		}
+
+		var lockoutMinutes = Val( $getPresideSetting( "admin-login-security", "login_lockout_minutes", 15 ) );
+
+		if ( $helpers.isTrue( $getPresideSetting( "admin-login-security", "login_lockout_by_account", true ) ) && Len( Trim( arguments.loginId ) ) ) {
+			_incrementAndMaybeLock(
+				  stateType      = "login_user"
+				, stateKey       = _loginSecurityStateKey( arguments.loginId )
+				, maxAttempts    = maxAttempts
+				, lockoutMinutes = lockoutMinutes
+				, userId         = arguments.userId
+				, detail         = { login_id=arguments.loginId }
+			);
+		}
+
+		if ( $helpers.isTrue( $getPresideSetting( "admin-login-security", "login_lockout_by_ip", false ) ) && Len( Trim( arguments.ipAddress ) ) ) {
+			_incrementAndMaybeLock(
+				  stateType      = "login_ip"
+				, stateKey       = _loginSecurityStateKey( arguments.ipAddress )
+				, maxAttempts    = maxAttempts
+				, lockoutMinutes = lockoutMinutes
+				, userId         = arguments.userId
+				, detail         = { ip_address=arguments.ipAddress }
+			);
+		}
+	}
+
+	private void function _incrementAndMaybeLock(
+		  required string  stateType
+		, required string  stateKey
+		, required numeric maxAttempts
+		, required numeric lockoutMinutes
+		,          string  userId = ""
+		,          struct  detail = {}
+	) {
+		var state        = _getLoginSecurityState( stateType=arguments.stateType, stateKey=arguments.stateKey );
+		var now          = Now();
+		var expires      = DateAdd( "n", Max( 1, arguments.lockoutMinutes ), now );
+		var attemptCount = 1;
+		var isLocked     = false;
+
+		if ( state.recordCount && state.expires >= now ) {
+			attemptCount = Val( state.attempt_count ) + 1;
+			isLocked     = $helpers.isTrue( state.is_locked );
+		}
+
+		if ( attemptCount >= arguments.maxAttempts ) {
+			isLocked = true;
+		}
+
+		_upsertLoginSecurityState(
+			  stateType = arguments.stateType
+			, stateKey  = arguments.stateKey
+			, data      = {
+				  attempt_count = attemptCount
+				, is_locked     = isLocked
+				, window_start  = now
+				, expires       = expires
+			  }
+		);
+
+		if ( isLocked && attemptCount == arguments.maxAttempts ) {
+			$audit(
+				  userId = Len( Trim( arguments.userId ) ) ? arguments.userId : getSystemUserId()
+				, source = "login"
+				, action = "login_lockout"
+				, type   = "user"
+				, detail = arguments.detail
+			);
+		}
+	}
+
+	private void function _clearLoginLockout( string loginId="", string ipAddress="" ) {
+		if ( Len( Trim( arguments.loginId ) ) ) {
+			_deleteLoginSecurityState(
+				  stateType = "login_user"
+				, stateKey  = _loginSecurityStateKey( arguments.loginId )
+			);
+		}
+		if ( Len( Trim( arguments.ipAddress ) ) ) {
+			_deleteLoginSecurityState(
+				  stateType = "login_ip"
+				, stateKey  = _loginSecurityStateKey( arguments.ipAddress )
+			);
+		}
+	}
+
+	private boolean function _isLoginSecurityStateLocked( required string stateType, required string stateKey ) {
+		var state = _getLoginSecurityState( stateType=arguments.stateType, stateKey=arguments.stateKey );
+
+		return state.recordCount
+			&& $helpers.isTrue( state.is_locked )
+			&& state.expires >= Now();
+	}
+
+	private query function _getLoginSecurityState( required string stateType, required string stateKey ) {
+		return $getPresideObject( "admin_login_security_state" ).selectData(
+			  filter       = { state_type=arguments.stateType, state_key=arguments.stateKey }
+			, useCache     = false
+			, selectFields = [ "state_type", "state_key", "attempt_count", "is_locked", "window_start", "expires" ]
+		);
+	}
+
+	private void function _upsertLoginSecurityState(
+		  required string stateType
+		, required string stateKey
+		, required struct data
+	) {
+		var existing = _getLoginSecurityState( stateType=arguments.stateType, stateKey=arguments.stateKey );
+		var payload  = Duplicate( arguments.data );
+
+		payload.state_type = arguments.stateType;
+		payload.state_key  = arguments.stateKey;
+
+		if ( existing.recordCount ) {
+			_updateLoginSecurityState(
+				  stateType = arguments.stateType
+				, stateKey  = arguments.stateKey
+				, data      = payload
+			);
+		} else {
+			try {
+				$getPresideObject( "admin_login_security_state" ).insertData( data=payload );
+			} catch ( any e ) {
+				_updateLoginSecurityState(
+					  stateType = arguments.stateType
+					, stateKey  = arguments.stateKey
+					, data      = payload
+				);
+			}
+		}
+	}
+
+	private void function _updateLoginSecurityState(
+		  required string stateType
+		, required string stateKey
+		, required struct data
+	) {
+		$getPresideObject( "admin_login_security_state" ).updateData(
+			  filter = { state_type=arguments.stateType, state_key=arguments.stateKey }
+			, data   = arguments.data
+		);
+	}
+
+	private void function _deleteLoginSecurityState( required string stateType, required string stateKey ) {
+		$getPresideObject( "admin_login_security_state" ).deleteData(
+			filter = { state_type=arguments.stateType, state_key=arguments.stateKey }
+		);
+	}
+
+	private string function _loginSecurityStateKey( required string value ) {
+		return LCase( Hash( Trim( arguments.value ) ) );
+	}
+
+	private string function _getClientIp() {
+		try {
+			return $getRequestContext().getClientIp();
+		} catch( any e ) {
+			return Trim( ListFirst( cgi.remote_addr ?: "" ) );
+		}
+	}
+
+	private void function _maybeRestrictToSsoProvider( required query userRecord, required string loginProvider ) {
+		var allowed  = arguments.userRecord.allowed_login_providers ?: "";
+		var password = arguments.userRecord.password ?: "";
+
+		if ( Len( Trim( allowed ) ) || Len( Trim( password ) ) || !Len( Trim( arguments.loginProvider ) ) ) {
+			return;
+		}
+
+		_getUserDao().updateData(
+			  id   = arguments.userRecord.id
+			, data = { allowed_login_providers=arguments.loginProvider }
+		);
 	}
 
 // GETTERS AND SETTERS

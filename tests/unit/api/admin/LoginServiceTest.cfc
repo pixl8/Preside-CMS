@@ -26,11 +26,13 @@
 			);
 
 			mockRequestContext.$( "isBackgroundThread", false );
+			mockRequestContext.$( "getClientIp", "127.0.0.1" );
 			loginService = getMockBox().createMock( object=loginService );
 			loginService.$( "$audit" );
 			loginService.$( "_autoLogin", false );
 			loginService.$( "_deleteRememberMeCookie" );
 			loginService.$( "$getRequestContext", mockRequestContext );
+			loginService.$( "$getPresideSetting", 0 );
 		</cfscript>
 	</cffunction>
 
@@ -195,6 +197,68 @@
 			_setupTestData();
 
 			assert( Len( Trim( usrId ) ) );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test24_login_shouldFail_whenPasswordExceedsMaxLength" returntype="void">
+		<cfscript>
+			loginService.$( "$getPresideSetting" ).$callback( function() {
+				var settingName = arguments.setting ?: ( arguments[ 2 ] ?: "" );
+
+				if ( settingName == "max_login_password_length" ) {
+					return 10;
+				}
+
+				return arguments.default ?: ( arguments[ 3 ] ?: 0 );
+			} );
+
+			super.assertFalse(
+				loginService.login( loginId=testUsers[1].loginId, password=RepeatString( "x", 20 ) )
+				, "Login should fail for over-length passwords"
+			);
+
+			loginService.$( "$getPresideSetting", 0 );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test25_login_shouldFail_whenLoginProviderNotAllowed" returntype="void">
+		<cfscript>
+			_getPresideObjectService().updateData(
+				  objectName = "security_user"
+				, id         = testUsers[1].id
+				, data       = { allowed_login_providers="sso" }
+			);
+
+			super.assertFalse(
+				loginService.login( loginId=testUsers[1].loginId, password=testUsers[1].pw, loginProvider="preside" )
+				, "Login should fail when preside is not an allowed provider"
+			);
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test26_login_shouldFail_whenAllowedProvidersIsNone" returntype="void">
+		<cfscript>
+			_getPresideObjectService().updateData(
+				  objectName = "security_user"
+				, id         = testUsers[2].id
+				, data       = { allowed_login_providers="none" }
+			);
+
+			super.assertFalse(
+				loginService.login( loginId=testUsers[2].loginId, password=testUsers[2].pw )
+				, "Login should fail for no-login accounts"
+			);
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test27_isLoginProviderAllowedForUser_shouldAllowWhenBlank" returntype="void">
+		<cfscript>
+			super.assert(
+				loginService.isLoginProviderAllowedForUser(
+					  userRecord    = { allowed_login_providers="" }
+					, loginProvider = "preside"
+				)
+			);
 		</cfscript>
 	</cffunction>
 

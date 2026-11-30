@@ -45,7 +45,6 @@ component extends="preside.system.base.AdminHandler" {
 	}
 
 	public void function login( event, rc, prc ) {
-		var user                   = "";
 		var postLoginUrl           = event.getValue( name="postLoginUrl", defaultValue="" );
 		var isRememberMeEnabled    = IsTrue( getSystemSetting( "admin-login-security", "rememberme_enabled" ) );
 		var rememberMeExpiryInDays = Val( getSystemSetting( "admin-login-security", "rememberme_expiry_in_days", 30 ) );
@@ -54,6 +53,7 @@ component extends="preside.system.base.AdminHandler" {
 			, password             = rc.password ?: ""
 			, rememberLogin        = isRememberMeEnabled && IsTrue( rc.rememberMe ?: "" )
 			, rememberExpiryInDays = rememberMeExpiryInDays
+			, loginProvider        = "preside"
 		);
 
 		if ( loggedIn ) {
@@ -172,14 +172,15 @@ component extends="preside.system.base.AdminHandler" {
 			setNextEvent( url=event.buildAdminLink( linkto="login" ) );
 		}
 
-		if ( loginService.sendPasswordResetInstructions( rc.loginId ?: "" ) ) {
-			setNextEvent( url=event.buildAdminLink( linkTo="login.forgottenPassword" ), persistStruct={
-				message = "PASSWORD_RESET_INSTRUCTIONS_SENT"
-			} );
+		if ( loginService.isPasswordResetRateLimited() ) {
+			loginService.runDummyPasswordCheckForTiming();
+		} else {
+			loginService.recordPasswordResetRequest();
+			loginService.sendPasswordResetInstructions( rc.loginId ?: "" );
 		}
 
 		setNextEvent( url=event.buildAdminLink( linkTo="login.forgottenPassword" ), persistStruct={
-			message = "LOGINID_NOT_FOUND"
+			message = "PASSWORD_RESET_INSTRUCTIONS_SENT"
 		} );
 	}
 

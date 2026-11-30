@@ -215,7 +215,10 @@ component extends="preside.system.base.AdminHandler" {
 		);
 
 		if ( IsBoolean( rc.send_welcome ?: "" ) && rc.send_welcome ) {
-			loginService.sendWelcomeEmail( newUserId, event.getAdminUserDetails().known_as, rc.welcome_message ?: "" );
+			var newUser = presideObjectService.selectData( objectName="security_user", id=newUserId );
+			if ( loginService.isLoginProviderAllowedForUser( userRecord=newUser, loginProvider="preside" ) ) {
+				loginService.sendWelcomeEmail( newUserId, event.getAdminUserDetails().known_as, rc.welcome_message ?: "" );
+			}
 		}
 
 		var newRecordLink = event.buildAdminLink( linkTo="usermanager.editUser", queryString="id=#newUserId#" );
@@ -281,6 +284,15 @@ component extends="preside.system.base.AdminHandler" {
 		if ( userId == event.getAdminUserId() ) {
 			StructDelete( rc, "active" ); // ensure user cannot deactivate themselves!
 		}
+
+		if ( IsTrue( rc.clear_login_lockout ?: "" ) ) {
+			var userRecord = presideObjectService.selectData( objectName="security_user", id=userId, selectFields=[ "login_id", "email_address" ] );
+			if ( userRecord.recordCount ) {
+				loginService.clearLoginLockout( loginId=userRecord.login_id );
+				loginService.clearLoginLockout( loginId=userRecord.email_address );
+			}
+		}
+		StructDelete( rc, "clear_login_lockout" );
 
 		runEvent(
 			  event          = "admin.dataManager._editRecordAction"

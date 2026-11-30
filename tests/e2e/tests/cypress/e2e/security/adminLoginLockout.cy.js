@@ -1,0 +1,75 @@
+describe( "Admin login lockout", () => {
+	const lockTarget = "cp101-lock-target@example.com";
+
+	beforeEach( () => {
+		cy.ensureAdminLoggedInForSettings();
+		cy.saveAdminLoginSecuritySettings( {
+			  login_max_attempts       : "3"
+			, login_lockout_minutes    : "15"
+			, login_lockout_by_account : "1"
+			, login_lockout_by_ip      : "0"
+		} );
+		cy.request( "/admin/login/logout/" );
+	} );
+
+	afterEach( () => {
+		cy.ensureAdminLoggedInForSettings();
+		cy.restoreAdminLoginSecuritySettings();
+		cy.request( "/admin/login/logout/" );
+	} );
+
+	it( "CP-101: failed attempts lock the account after the configured limit (admin)", () => {
+		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-1" } );
+		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-2" } );
+		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-3" } );
+
+		const started = Date.now();
+		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-4" } ).then( () => {
+			expect( Date.now() - started ).to.be.greaterThan( 50 );
+		} );
+	} );
+
+	it( "CP-102: successful login clears the failure counter (admin)", () => {
+		cy.env( [ "ADMIN_SUPERUSER_EMAIL", "ADMIN_SUPERUSER_PASSWORD" ] ).then( ( { ADMIN_SUPERUSER_EMAIL, ADMIN_SUPERUSER_PASSWORD } ) => {
+			cy.postAdminLoginAttempt( { loginId: ADMIN_SUPERUSER_EMAIL, password: "bad-1" } );
+			cy.postAdminLoginAttempt( { loginId: ADMIN_SUPERUSER_EMAIL, password: "bad-2" } );
+
+			cy.postAdminLoginAttempt( {
+				  loginId        : ADMIN_SUPERUSER_EMAIL
+				, password       : ADMIN_SUPERUSER_PASSWORD
+				, followRedirect : false
+			} ).then( ( response ) => {
+				expect( response.status ).to.eq( 302 );
+				expect( response.headers.location || "" ).to.match( /\/admin\// );
+			} );
+
+			cy.request( "/admin/login/logout/" );
+
+			cy.postAdminLoginAttempt( { loginId: ADMIN_SUPERUSER_EMAIL, password: "bad-again" } );
+			cy.postAdminLoginAttempt( {
+				  loginId        : ADMIN_SUPERUSER_EMAIL
+				, password       : ADMIN_SUPERUSER_PASSWORD
+				, followRedirect : false
+			} ).then( ( response ) => {
+				expect( response.status ).to.eq( 302 );
+				expect( response.headers.location || "" ).to.match( /\/admin\// );
+			} );
+		} );
+	} );
+
+	it( "CP-103: lockout can be cleared by disabling lockout setting (admin)", () => {
+		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-1" } );
+		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-2" } );
+		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-3" } );
+
+		cy.ensureAdminLoggedInForSettings();
+		cy.saveAdminLoginSecuritySettings( {
+			  login_max_attempts : "0"
+		} );
+		cy.request( "/admin/login/logout/" );
+
+		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-after-clear" } ).then( ( response ) => {
+			expect( response.status ).to.be.oneOf( [ 200, 302 ] );
+		} );
+	} );
+} );

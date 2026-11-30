@@ -603,6 +603,7 @@ component accessors=true extends="preside.system.coldboxModifications.RequestCon
 		,          boolean rememberLogin        = false
 		,          numeric rememberExpiryInDays = 90
 		,          string  postLoginUrl         = getRequestContext().getValue( "postLoginUrl", "" )
+		,          string  loginProvider         = "sso"
 	) {
 		var loginService = getModel( "loginService" );
 		var event        = getRequestContext();
@@ -612,13 +613,20 @@ component accessors=true extends="preside.system.coldboxModifications.RequestCon
 			  loginId = arguments.loginId
 			, data    = arguments.userData
 		);
-		loginService.login(
+		var loggedIn = loginService.login(
 			  loginId              = arguments.loginId
 			, password             = ""
 			, rememberLogin        = arguments.rememberLogin
 			, rememberExpiryInDays = arguments.rememberExpiryInDays
 			, skipPasswordCheck    = true
+			, loginProvider        = arguments.loginProvider
 		);
+
+		if ( !loggedIn ) {
+			setNextEvent( url=buildAdminLink( linkto="login" ), persistStruct={
+				message = "LOGIN_FAILED"
+			} );
+		}
 
 		rc.postLoginUrl = arguments.postLoginUrl;
 

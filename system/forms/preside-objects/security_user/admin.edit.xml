@@ -10,7 +10,12 @@ This form is used for the "edit user" form in the user admin section of the admi
 			<field binding="security_user.email_address" required="true" control="emailinput"/>
 			<field binding="security_user.known_as" />
 			<field binding="security_user.active" />
+			<field binding="security_user.allowed_login_providers" />
 			<field binding="security_user.groups"        required="true"/>
+		</fieldset>
+
+		<fieldset id="security" sortorder="15" title="preside-objects.security_user:fieldset.security" description="preside-objects.security_user:fieldset.security.description">
+			<field name="clear_login_lockout" control="yesNoSwitch" default="false" label="preside-objects.security_user:field.clear_login_lockout.title" />
 		</fieldset>
 
 		<fieldset id="welcome" sortorder="20" title="preside-objects.security_user:fieldset.resend.welcome" description="preside-objects.security_user:fieldset.resend.welcome.description">
