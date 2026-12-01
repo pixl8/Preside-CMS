@@ -34,4 +34,9 @@ This form is used for managing settings for two factor authentication, admin 're
 			<field name="max_login_password_length"      control="spinner" required="false" defaultvalue="72"  minValue="8" />
 		</fieldset>
 	</tab>
+	<tab id="loginproviders" sortorder="50">
+		<fieldset id="loginproviders" sortorder="10">
+			<field name="restrict_preside_login_to_system_user" control="yesNoSwitch" required="false" defaultvalue="false" />
+		</fieldset>
+	</tab>
 </form>

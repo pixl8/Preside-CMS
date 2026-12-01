@@ -1,11 +1,12 @@
 component extends="preside.system.base.AdminHandler" {
 
-	property name="presideObjectService" inject="presideObjectService";
-	property name="loginService"         inject="loginService";
-	property name="permissionService"    inject="permissionService";
-	property name="messageBox"           inject="messagebox@cbmessagebox";
-	property name="emailService"         inject="EmailService";
-	property name="dataManagerService"   inject="DataManagerService";
+	property name="presideObjectService"      inject="presideObjectService";
+	property name="loginService"              inject="loginService";
+	property name="adminLoginProviderService" inject="adminLoginProviderService";
+	property name="permissionService"         inject="permissionService";
+	property name="messageBox"                inject="messagebox@cbmessagebox";
+	property name="emailService"              inject="EmailService";
+	property name="dataManagerService"        inject="DataManagerService";
 
 	function prehandler( event, rc, prc ) output=false {
 		super.preHandler( argumentCollection = arguments );
@@ -200,6 +201,11 @@ component extends="preside.system.base.AdminHandler" {
 	function addUserAction( event, rc, prc ) output=false {
 		_checkPermissions( event=event, key="usermanager.add" );
 
+		rc.allowed_login_providers = adminLoginProviderService.prepareAllowedLoginProvidersForSave(
+			  providers = rc.allowed_login_providers ?: ""
+			, userId    = ""
+		);
+
 		var newUserId = runEvent(
 			  event          = "admin.DataManager._addRecordAction"
 			, prePostExempt  = true
@@ -293,6 +299,11 @@ component extends="preside.system.base.AdminHandler" {
 			}
 		}
 		StructDelete( rc, "clear_login_lockout" );
+
+		rc.allowed_login_providers = adminLoginProviderService.prepareAllowedLoginProvidersForSave(
+			  providers = rc.allowed_login_providers ?: ""
+			, userId    = userId
+		);
 
 		runEvent(
 			  event          = "admin.dataManager._editRecordAction"

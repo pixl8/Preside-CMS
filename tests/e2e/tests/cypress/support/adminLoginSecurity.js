@@ -8,9 +8,10 @@ const defaultLoginSecuritySettings = {
 	, login_lockout_minutes           : "15"
 	, login_lockout_by_account        : "1"
 	, login_lockout_by_ip             : "0"
-	, password_reset_max_attempts     : "0"
-	, password_reset_window_seconds   : "300"
-	, max_login_password_length       : "72"
+	, password_reset_max_attempts              : "0"
+	, password_reset_window_seconds            : "300"
+	, max_login_password_length                : "72"
+	, restrict_preside_login_to_system_user    : "0"
 };
 
 Cypress.Commands.add( "ensureAdminLoggedInForSettings", () => {
@@ -127,7 +128,17 @@ Cypress.Commands.add( "createAdminQaUserViaUi", ( {
 	cy.get( "[name=login_id]" ).clear().type( loginId );
 
 	if ( typeof allowedLoginProviders === "string" ) {
-		cy.get( "[name=allowed_login_providers]" ).clear().type( allowedLoginProviders );
+		cy.get( "body" ).then( ( $body ) => {
+			const $boxes = $body.find( "input[name=allowed_login_providers][type=checkbox]" );
+			if ( $boxes.length ) {
+				cy.get( "input[name=allowed_login_providers][type=checkbox]" ).uncheck( { force: true } );
+				if ( allowedLoginProviders !== "none" && allowedLoginProviders.length ) {
+					allowedLoginProviders.split( "," ).map( ( p ) => p.trim() ).filter( Boolean ).forEach( ( providerId ) => {
+						cy.get( `input[name=allowed_login_providers][value="${providerId}"]` ).check( { force: true } );
+					} );
+				}
+			}
+		} );
 	}
 
 	cy.get( "body" ).then( ( $body ) => {
