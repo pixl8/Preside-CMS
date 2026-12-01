@@ -1,5 +1,6 @@
 {
+  "name": "tests",
   "devDependencies": {
-    "cypress": "^13.10.0"
+    "cypress": "^15.21.2"
   }
 }
