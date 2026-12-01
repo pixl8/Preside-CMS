@@ -7,11 +7,11 @@ This form is used for the "edit user" form in the user admin section of the admi
 <form>
 	<tab id="basic" sortorder="10">
 		<fieldset id="basic" sortorder="10" title="preside-objects.security_user:fieldset.details" description="preside-objects.security_user:fieldset.details.description">
-			<field binding="security_user.email_address" required="true" control="emailinput"/>
-			<field binding="security_user.known_as" />
-			<field binding="security_user.active" />
-			<field binding="security_user.allow_password_login" control="yesNoSwitch" />
-			<field binding="security_user.groups"        required="true"/>
+			<field binding="security_user.email_address" required="true" control="emailinput" sortorder="10" />
+			<field binding="security_user.known_as" sortorder="20" />
+			<field binding="security_user.active" sortorder="30" />
+			<field binding="security_user.groups"        required="true" sortorder="40" />
+			<field binding="security_user.allow_password_login" control="yesNoSwitch" sortorder="100" />
 		</fieldset>
 
 		<fieldset id="security" sortorder="15" title="preside-objects.security_user:fieldset.security" description="preside-objects.security_user:fieldset.security.description">
