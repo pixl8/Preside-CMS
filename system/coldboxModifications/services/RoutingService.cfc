@@ -20,7 +20,8 @@ component extends="coldbox.system.web.services.RoutingService" accessors=true {
 	}
 
 	public void function onRequestCapture( event, interceptData ) {
-		_blockDirectEventDispatch( event );
+		var suspendedRoutingParams = _suspendDirectEventDispatchParams( event );
+
 		_announceInterception( "prePresideRequestCapture", interceptData );
 		_checkRedirectDomains( argumentCollection=arguments );
 		if ( featureService.isFeatureEnabled( "sites" ) ) {
@@ -35,6 +36,7 @@ component extends="coldbox.system.web.services.RoutingService" accessors=true {
 			super.onRequestCapture( argumentCollection=arguments );
 		}
 
+		_restoreDirectEventDispatchParams( event, suspendedRoutingParams );
 		_announceInterception( "postPresideRequestCapture", interceptData );
 	}
 
@@ -67,12 +69,34 @@ component extends="coldbox.system.web.services.RoutingService" accessors=true {
 	}
 
 // private utility methods
-	private void function _blockDirectEventDispatch( required any event ) {
+	private struct function _suspendDirectEventDispatchParams( required any event ) {
 		if ( featureService.isFeatureEnabled( "allowDirectEventDispatch" ) ) {
-			return;
+			return {};
 		}
 
-		StructDelete( arguments.event.getCollection(), variables.eventName );
+		var rc        = arguments.event.getCollection();
+		var suspended = {};
+
+		for( var key in [ variables.eventName, "handler", "action", "module" ] ) {
+			if ( StructKeyExists( rc, key ) ) {
+				suspended[ key ] = rc[ key ];
+				StructDelete( rc, key );
+			}
+		}
+
+		return suspended;
+	}
+
+	private void function _restoreDirectEventDispatchParams( required any event, required struct suspended ) {
+		var rc = arguments.event.getCollection();
+
+		StructDelete( arguments.suspended, variables.eventName );
+
+		for( var key in arguments.suspended ) {
+			if ( !StructKeyExists( rc, key ) ) {
+				rc[ key ] = arguments.suspended[ key ];
+			}
+		}
 	}
 
 	private void function _detectIncomingSite( event, interceptData ) {
