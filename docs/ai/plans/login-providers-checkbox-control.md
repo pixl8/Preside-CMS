@@ -1,6 +1,6 @@
 ---
 name: Login providers control
-overview: Replace the allowed login providers textarea with a checkbox list of configured admin login providers, defaulting new users to Preside when enabled, storing none when empty, and adding a setting that hides Preside on add/edit except for the system user. No DB migrations. Update and add related unit/Cypress coverage.
+overview: "SUPERSEDED by allow-password-login.md — boolean allow_password_login replaced the provider allow-list / checkbox picker."
 todos:
   - id: form-control
     content: Add adminLoginProvidersPicker form control (handler + view + i18n)

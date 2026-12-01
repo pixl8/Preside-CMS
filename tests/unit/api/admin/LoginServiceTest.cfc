@@ -62,7 +62,7 @@
 				_getPresideObjectService().updateData(
 					  objectName = "security_user"
 					, id         = user.id
-					, data       = { allowed_login_providers="" }
+					, data       = { allow_password_login=true }
 				);
 			}
 		</cfscript>
@@ -240,42 +240,36 @@
 		</cfscript>
 	</cffunction>
 
-	<cffunction name="test25_login_shouldFail_whenLoginProviderNotAllowed" returntype="void">
+	<cffunction name="test25_login_shouldFail_whenPasswordLoginDisabled" returntype="void">
 		<cfscript>
 			_getPresideObjectService().updateData(
 				  objectName = "security_user"
 				, id         = testUsers[1].id
-				, data       = { allowed_login_providers="sso" }
+				, data       = { allow_password_login=false }
 			);
 
 			super.assertFalse(
 				loginService.login( loginId=testUsers[1].loginId, password=testUsers[1].pw, loginProvider="preside" )
-				, "Login should fail when preside is not an allowed provider"
+				, "Login should fail when password login is disabled"
 			);
 		</cfscript>
 	</cffunction>
 
-	<cffunction name="test26_login_shouldFail_whenAllowedProvidersIsNone" returntype="void">
-		<cfscript>
-			_getPresideObjectService().updateData(
-				  objectName = "security_user"
-				, id         = testUsers[2].id
-				, data       = { allowed_login_providers="none" }
-			);
-
-			super.assertFalse(
-				loginService.login( loginId=testUsers[2].loginId, password=testUsers[2].pw )
-				, "Login should fail for no-login accounts"
-			);
-		</cfscript>
-	</cffunction>
-
-	<cffunction name="test27_isLoginProviderAllowedForUser_shouldAllowWhenBlank" returntype="void">
+	<cffunction name="test26_isPasswordLoginAllowedForUser_shouldDefaultTrueWhenMissing" returntype="void">
 		<cfscript>
 			super.assert(
-				loginService.isLoginProviderAllowedForUser(
-					  userRecord    = { allowed_login_providers="" }
-					, loginProvider = "preside"
+				loginService.isPasswordLoginAllowedForUser(
+					userRecord = {}
+				)
+			);
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test27_isPasswordLoginAllowedForUser_shouldRespectFalse" returntype="void">
+		<cfscript>
+			super.assertFalse(
+				loginService.isPasswordLoginAllowedForUser(
+					userRecord = { allow_password_login=false }
 				)
 			);
 		</cfscript>

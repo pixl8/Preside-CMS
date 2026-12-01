@@ -1,5 +1,5 @@
 /**
- * Stub SSO admin login provider for e2e tests (checkbox allow-list only).
+ * Stub SSO admin login provider for e2e tests (password-login flag / restrict setting).
  *
  * @feature admin
  */

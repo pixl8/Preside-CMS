@@ -116,7 +116,7 @@ Cypress.Commands.add( "createAdminQaUserViaUi", ( {
 	  loginId
 	, email
 	, knownAs
-	, allowedLoginProviders
+	, allowPasswordLogin
 } = {} ) => {
 	expect( loginId, "loginId" ).to.be.a( "string" ).and.not.be.empty;
 	expect( email, "email" ).to.be.a( "string" ).and.not.be.empty;
@@ -127,15 +127,14 @@ Cypress.Commands.add( "createAdminQaUserViaUi", ( {
 	cy.get( "[name=known_as]" ).clear().type( knownAs );
 	cy.get( "[name=login_id]" ).clear().type( loginId );
 
-	if ( typeof allowedLoginProviders === "string" ) {
+	if ( typeof allowPasswordLogin === "boolean" ) {
 		cy.get( "body" ).then( ( $body ) => {
-			const $boxes = $body.find( "input[name=allowed_login_providers][type=checkbox]" );
-			if ( $boxes.length ) {
-				cy.get( "input[name=allowed_login_providers][type=checkbox]" ).uncheck( { force: true } );
-				if ( allowedLoginProviders !== "none" && allowedLoginProviders.length ) {
-					allowedLoginProviders.split( "," ).map( ( p ) => p.trim() ).filter( Boolean ).forEach( ( providerId ) => {
-						cy.get( `input[name=allowed_login_providers][value="${providerId}"]` ).check( { force: true } );
-					} );
+			const $box = $body.find( "input[name=allow_password_login][type=checkbox]" );
+			if ( $box.length ) {
+				if ( allowPasswordLogin ) {
+					cy.get( "input[name=allow_password_login][type=checkbox]" ).check( { force: true } );
+				} else {
+					cy.get( "input[name=allow_password_login][type=checkbox]" ).uncheck( { force: true } );
 				}
 			}
 		} );

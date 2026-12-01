@@ -1,17 +1,17 @@
-describe( "Admin login method restrictions", () => {
+describe( "Admin password login restrictions", () => {
 	const qa = {
-		  loginId : "cp110-nologin"
-		, email   : "cp110-nologin@example.com"
-		, knownAs : "CP110 NoLogin"
+		  loginId : "cp108-nopassword"
+		, email   : "cp108-nopassword@example.com"
+		, knownAs : "CP108 NoPassword"
 	};
 
 	before( () => {
 		cy.ensureAdminLoggedInForSettings();
 		cy.createAdminQaUserViaUi( {
-			  loginId               : qa.loginId
-			, email                 : qa.email
-			, knownAs               : qa.knownAs
-			, allowedLoginProviders : "none"
+			  loginId            : qa.loginId
+			, email              : qa.email
+			, knownAs            : qa.knownAs
+			, allowPasswordLogin : false
 		} );
 		cy.request( {
 			  url              : "/admin/login/logout/"
@@ -19,7 +19,7 @@ describe( "Admin login method restrictions", () => {
 		} );
 	} );
 
-	it( "CP-110: no-login user cannot authenticate with preside password (admin)", () => {
+	it( "CP-108: password login disabled denies preside password; SSO prompt still available", () => {
 		cy.postAdminLoginAttempt( {
 			  loginId        : qa.loginId
 			, password       : "Password1!"
@@ -31,46 +31,16 @@ describe( "Admin login method restrictions", () => {
 				expect( location ).to.include( "/admin/login" );
 			}
 		} );
+
+		cy.visit( "/admin/login/" );
+		cy.contains( "SSO login (test stub)" ).should( "exist" );
 	} );
 
-	it( "CP-109: no-login user forgotten password shows uniform confirmation (admin)", () => {
+	it( "CP-109: password login disabled forgotten password shows uniform confirmation", () => {
 		cy.postAdminForgottenPassword( { loginId: qa.loginId } ).then( ( response ) => {
 			const body = typeof response.body === "string" ? response.body : "";
 			expect( body ).to.include( "data-testid=\"password-reset-confirmation\"" );
 			expect( body.toLowerCase() ).not.to.include( "could not be found" );
-		} );
-	} );
-
-	it( "CP-108: sso-only allow-list denies preside password login (admin)", () => {
-		const ssoUser = {
-			  loginId : "cp108-ssoonly"
-			, email   : "cp108-ssoonly@example.com"
-			, knownAs : "CP108 SsoOnly"
-		};
-
-		cy.ensureAdminLoggedInForSettings();
-		cy.createAdminQaUserViaUi( {
-			  loginId               : ssoUser.loginId
-			, email                 : ssoUser.email
-			, knownAs               : ssoUser.knownAs
-			, allowedLoginProviders : "sso"
-		} );
-
-		cy.request( {
-			  url              : "/admin/login/logout/"
-			, failOnStatusCode : false
-		} );
-
-		cy.postAdminLoginAttempt( {
-			  loginId        : ssoUser.loginId
-			, password       : "Password1!"
-			, followRedirect : false
-		} ).then( ( response ) => {
-			expect( response.status ).to.be.oneOf( [ 200, 302 ] );
-			const location = response.headers.location || "";
-			if ( response.status === 302 ) {
-				expect( location ).to.include( "/admin/login" );
-			}
 		} );
 	} );
 } );

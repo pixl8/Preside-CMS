@@ -1,4 +1,4 @@
-describe( "Admin login providers picker", () => {
+describe( "Admin allow password login flag", () => {
 	const unique = Date.now();
 
 	before( () => {
@@ -11,21 +11,21 @@ describe( "Admin login providers picker", () => {
 		cy.restoreAdminLoginSecuritySettings();
 	} );
 
-	it( "defaults preside on for new users when restriction is off", () => {
+	it( "defaults password login on for new users when restriction is off", () => {
 		cy.ensureAdminLoggedInForSettings();
 		cy.visit( "/admin/usermanager/addUser/" );
-		cy.get( "input[name=allowed_login_providers][value=preside]" ).should( "be.checked" );
+		cy.get( "input[name=allow_password_login][type=checkbox]" ).should( "be.checked" );
 	} );
 
-	it( "saves unchecked providers as none (no interactive login)", () => {
-		const loginId = `cp-providers-none-${unique}`;
+	it( "CP-111: can toggle password login off and deny preside password login", () => {
+		const loginId = `cp111-toggle-${unique}`;
 
 		cy.ensureAdminLoggedInForSettings();
 		cy.createAdminQaUserViaUi( {
-			  loginId               : loginId
-			, email                 : `${loginId}@example.com`
-			, knownAs               : `CP Providers None ${unique}`
-			, allowedLoginProviders : "none"
+			  loginId            : loginId
+			, email              : `${loginId}@example.com`
+			, knownAs            : `CP111 Toggle ${unique}`
+			, allowPasswordLogin : false
 		} );
 
 		cy.request( {
@@ -46,18 +46,17 @@ describe( "Admin login providers picker", () => {
 		} );
 	} );
 
-	it( "hides preside on add when restrict-to-system-user is enabled", () => {
+	it( "hides password login on add when restrict-to-system-user is enabled", () => {
 		cy.ensureAdminLoggedInForSettings();
 		cy.saveAdminLoginSecuritySettings( {
 			restrict_preside_login_to_system_user : "1"
 		} );
 
 		cy.visit( "/admin/usermanager/addUser/" );
-		cy.get( "input[name=allowed_login_providers][value=preside]" ).should( "not.exist" );
-		cy.get( "input[name=allowed_login_providers][value=sso]" ).should( "exist" );
+		cy.get( "input[name=allow_password_login]" ).should( "not.exist" );
 	} );
 
-	it( "keeps preside available when editing the system user under restriction", () => {
+	it( "keeps password login available when editing the system user under restriction", () => {
 		cy.ensureAdminLoggedInForSettings();
 		cy.saveAdminLoginSecuritySettings( {
 			restrict_preside_login_to_system_user : "1"
@@ -72,6 +71,6 @@ describe( "Admin login providers picker", () => {
 			}
 		} );
 		cy.url().should( "include", "editUser" );
-		cy.get( "input[name=allowed_login_providers][value=preside]" ).should( "exist" );
+		cy.get( "input[name=allow_password_login][type=checkbox]" ).should( "exist" );
 	} );
 } );

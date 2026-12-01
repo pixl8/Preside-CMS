@@ -10,7 +10,7 @@ This form is used for the "edit user" form in the user admin section of the admi
 			<field binding="security_user.email_address" required="true" control="emailinput"/>
 			<field binding="security_user.known_as" />
 			<field binding="security_user.active" />
-			<field binding="security_user.allowed_login_providers" control="adminLoginProvidersPicker" />
+			<field binding="security_user.allow_password_login" control="yesNoSwitch" />
 			<field binding="security_user.groups"        required="true"/>
 		</fieldset>
 

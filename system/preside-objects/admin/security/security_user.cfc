@@ -14,7 +14,8 @@ component extends="preside.system.base.SystemPresideObject" labelfield="known_as
 	property name="known_as"                        type="string"   dbtype="varchar" maxLength="50"  required=true                                                        sortorder=40;
 	property name="user_language"                   type="string"   dbtype="varchar" maxLength="50"  required=false                                                       sortorder=50;
 	property name="password"                        type="string"   dbtype="varchar" maxLength="60"  required=false autofilter=false                      renderer="none" sortorder=60;
-	property name="allowed_login_providers"         type="string"   dbtype="varchar" maxLength="255" required=false                                                             sortorder=65;
+	property name="allow_password_login"            type="boolean"  dbtype="boolean"                 required=false default=true                                                  sortorder=65;
+	property name="allowed_login_providers"         type="string"   dbtype="varchar" maxLength="100" required=false autofilter=false control="none"              renderer="none" sortorder=66;
 	property name="reset_password_token"            type="string"   dbtype="varchar" maxLength="35"  required=false autofilter=false indexes="resettoken" renderer="none" sortorder=70;
 	property name="reset_password_key"              type="string"   dbtype="varchar" maxLength="60"  required=false autofilter=false                      renderer="none" sortorder=80;
 	property name="reset_password_token_expiry"     type="date"     dbtype="datetime"                required=false autofilter=false                      renderer="none" sortorder=90;

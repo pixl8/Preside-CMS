@@ -92,14 +92,14 @@ component displayName="Admin login service" {
 			return false;
 		}
 
-		if ( !isLoginProviderAllowedForUser( userRecord=usr, loginProvider=arguments.loginProvider ) ) {
+		if ( arguments.loginProvider == "preside" && !isPasswordLoginAllowedForUser( userRecord=usr ) ) {
 			_runDummyPasswordCheck();
 			$audit(
 				  userId = usr.id
 				, source = "login"
 				, action = "login_method_denied"
 				, type   = "user"
-				, detail = { login_provider=arguments.loginProvider }
+				, detail = { login_provider="preside" }
 			);
 			_recordFailedLoginAttempt( loginId=arguments.loginId, ipAddress=ipAddress, userId=usr.id );
 			return false;
@@ -120,7 +120,7 @@ component displayName="Admin login service" {
 			}
 
 			if ( arguments.skipPasswordCheck ) {
-				_maybeRestrictToSsoProvider( userRecord=usr, loginProvider=arguments.loginProvider );
+				_maybeDisablePasswordLoginAfterSsoProvision( userRecord=usr );
 			}
 		} else {
 			$audit(
@@ -314,7 +314,7 @@ component displayName="Admin login service" {
 		var userRecord = _getUserByLoginId( arguments.loginId );
 		var sent       = false;
 
-		if ( userRecord.recordCount && isLoginProviderAllowedForUser( userRecord=userRecord, loginProvider="preside" ) ) {
+		if ( userRecord.recordCount && isPasswordLoginAllowedForUser( userRecord=userRecord ) ) {
 			try {
 				var tokenInfo = createLoginResetToken( userRecord.id );
 
@@ -456,27 +456,57 @@ component displayName="Admin login service" {
 		_runDummyPasswordCheck();
 	}
 
-	public boolean function isLoginProviderAllowedForUser( required any userRecord, required string loginProvider ) {
-		var allowed = "";
+	/**
+	 * Whether the user may authenticate with the Preside password login provider.
+	 * SSO / other providers are always allowed separately.
+	 *
+	 * @autodoc
+	 */
+	public boolean function isPasswordLoginAllowedForUser( required any userRecord ) {
+		var allowed = true;
 
 		if ( IsQuery( arguments.userRecord ) ) {
 			if ( !arguments.userRecord.recordCount ) {
 				return false;
 			}
-			allowed = arguments.userRecord.allowed_login_providers ?: "";
+			if ( StructKeyExists( arguments.userRecord, "allow_password_login" ) ) {
+				allowed = arguments.userRecord.allow_password_login;
+			}
 		} else if ( IsStruct( arguments.userRecord ) ) {
-			allowed = arguments.userRecord.allowed_login_providers ?: "";
+			if ( StructKeyExists( arguments.userRecord, "allow_password_login" ) ) {
+				allowed = arguments.userRecord.allow_password_login;
+			}
 		}
 
-		if ( !Len( Trim( allowed ) ) ) {
+		if ( IsNull( allowed ) || ( IsSimpleValue( allowed ) && !Len( Trim( allowed ) ) ) ) {
 			return true;
 		}
 
-		if ( Trim( allowed ) == "none" ) {
+		return $helpers.isTrue( allowed );
+	}
+
+	public boolean function isRestrictPasswordLoginToSystemUserEnabled() {
+		if ( !$helpers.isTrue( $getPresideSetting( "admin-login-security", "restrict_preside_login_to_system_user", false ) ) ) {
 			return false;
 		}
 
-		return ListFindNoCase( allowed, arguments.loginProvider ) > 0;
+		return _hasNonPresideLoginProvider();
+	}
+
+	public boolean function getDefaultAllowPasswordLoginForNewUser() {
+		return !isRestrictPasswordLoginToSystemUserEnabled();
+	}
+
+	public boolean function canEditAllowPasswordLoginForUser( string userId="" ) {
+		if ( !isRestrictPasswordLoginToSystemUserEnabled() ) {
+			return true;
+		}
+
+		if ( !Len( Trim( arguments.userId ) ) ) {
+			return false;
+		}
+
+		return arguments.userId == getSystemUserId();
 	}
 
 	/**
@@ -512,7 +542,7 @@ component displayName="Admin login service" {
 	public boolean function sendWelcomeEmail( required string userId, required string createdBy, string welcomeMessage="" ) {
 		var userRecord = _getUserDao().selectData( id=arguments.userId );
 
-		if ( userRecord.recordCount && isLoginProviderAllowedForUser( userRecord=userRecord, loginProvider="preside" ) ) {
+		if ( userRecord.recordCount && isPasswordLoginAllowedForUser( userRecord=userRecord ) ) {
 			var tokenInfo = createLoginResetToken( userRecord.id );
 
 			_getEmailService().send(
@@ -1352,18 +1382,33 @@ component displayName="Admin login service" {
 		}
 	}
 
-	private void function _maybeRestrictToSsoProvider( required query userRecord, required string loginProvider ) {
-		var allowed  = arguments.userRecord.allowed_login_providers ?: "";
+	private void function _maybeDisablePasswordLoginAfterSsoProvision( required query userRecord ) {
 		var password = arguments.userRecord.password ?: "";
 
-		if ( Len( Trim( allowed ) ) || Len( Trim( password ) ) || !Len( Trim( arguments.loginProvider ) ) ) {
+		if ( Len( Trim( password ) ) || !isPasswordLoginAllowedForUser( userRecord=arguments.userRecord ) ) {
 			return;
 		}
 
 		_getUserDao().updateData(
 			  id   = arguments.userRecord.id
-			, data = { allowed_login_providers=arguments.loginProvider }
+			, data = { allow_password_login=false }
 		);
+	}
+
+	private boolean function _hasNonPresideLoginProvider() {
+		var providers = $getColdbox().getSetting( "adminLoginProviders" );
+
+		if ( !IsArray( providers ) ) {
+			return false;
+		}
+
+		for( var providerId in providers ) {
+			if ( CompareNoCase( providerId, "preside" ) != 0 ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 // GETTERS AND SETTERS

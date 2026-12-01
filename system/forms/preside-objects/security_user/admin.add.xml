@@ -10,7 +10,7 @@ This form is used for the "add user" form in the user admin section of the admin
 			<field binding="security_user.email_address" required="true" control="emailinput"/>
 			<field binding="security_user.known_as" />
 			<field binding="security_user.login_id" control="autoslug" basedOn="label" />
-			<field binding="security_user.allowed_login_providers" control="adminLoginProvidersPicker" />
+			<field binding="security_user.allow_password_login" control="yesNoSwitch" />
 			<field binding="security_user.groups"        required="true"/>
 		</fieldset>
 
