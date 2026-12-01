@@ -624,7 +624,8 @@ component accessors=true extends="preside.system.coldboxModifications.RequestCon
 
 		if ( !loggedIn ) {
 			setNextEvent( url=buildAdminLink( linkto="login" ), persistStruct={
-				message = "LOGIN_FAILED"
+				  loginId = arguments.loginId
+				, message = loginService.isLoginLockedOut( loginId=arguments.loginId ) ? "LOGIN_LOCKED" : "LOGIN_FAILED"
 			} );
 		}
 

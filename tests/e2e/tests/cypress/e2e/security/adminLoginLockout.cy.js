@@ -24,8 +24,15 @@ describe( "Admin login lockout", () => {
 		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-3" } );
 
 		const started = Date.now();
-		cy.postAdminLoginAttempt( { loginId: lockTarget, password: "bad-4" } ).then( () => {
+		cy.postAdminLoginAttempt( {
+			  loginId        : lockTarget
+			, password       : "bad-4"
+			, followRedirect : true
+		} ).then( ( response ) => {
 			expect( Date.now() - started ).to.be.greaterThan( 50 );
+			const body = typeof response.body === "string" ? response.body : "";
+			expect( body.toLowerCase() ).to.include( "too many failed sign-in attempts" );
+			expect( body.toLowerCase() ).to.include( "temporarily blocked" );
 		} );
 	} );
 

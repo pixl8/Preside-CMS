@@ -59,10 +59,14 @@ component extends="preside.system.base.AdminHandler" {
 		if ( loggedIn ) {
 			event.postAdminLogin();
 		} else {
+			var loginId = rc.loginId ?: "";
+			var message = loginService.isLoginLockedOut( loginId=loginId ) ? "LOGIN_LOCKED" : "LOGIN_FAILED";
+
 			event.announceInterception( state="onAdminLoginFailure", interceptData={ loginid=rc.loginid ?: "" } );
 			setNextEvent( url=event.buildAdminLink( linkto="login" ), persistStruct={
 				  postLoginUrl = postLoginUrl
-				, message      = "LOGIN_FAILED"
+				, loginId      = loginId
+				, message      = message
 			} );
 		}
 	}
