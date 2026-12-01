@@ -293,7 +293,10 @@ component extends="preside.system.base.AdminHandler" {
 			setNextEvent( url=event.buildAdminLink( linkTo="usermanager.users" ) );
 		}
 		prc.record = queryRowToStruct( prc.record );
-		prc.mergeWithFormName = _getEditUserMergeFormNames( userId=rc.id ?: "" );
+		prc.mergeWithFormName = _getEditUserMergeFormNames(
+			  userId            = rc.id ?: ""
+			, currentAdminUserId = event.getAdminUserId()
+		);
 
 		event.addAdminBreadCrumb(
 			  title = translateResource( uri="cms:usermanager.editUser.page.title", data=[ prc.record.known_as ] )
@@ -332,7 +335,10 @@ component extends="preside.system.base.AdminHandler" {
 				  object            = "security_user"
 				, errorAction       = "userManager.editUser"
 				, successAction     = "userManager.users"
-				, mergeWithFormName = _getEditUserMergeFormNames( userId=userId )
+				, mergeWithFormName = _getEditUserMergeFormNames(
+					  userId             = userId
+					, currentAdminUserId = event.getAdminUserId()
+				  )
 				, audit             = true
 				, auditAction       = "edit_user"
 				, auditType         = "usermanager"
@@ -426,10 +432,13 @@ component extends="preside.system.base.AdminHandler" {
 		}
 	}
 
-	private string function _getEditUserMergeFormNames( required string userId ) {
+	private string function _getEditUserMergeFormNames(
+		  required string userId
+		, required string currentAdminUserId
+	) {
 		var merges = [];
 
-		if ( arguments.userId == event.getAdminUserId() ) {
+		if ( arguments.userId == arguments.currentAdminUserId ) {
 			ArrayAppend( merges, "preside-objects.security_user.admin.edit.self" );
 		}
 		if ( !loginService.canEditAllowPasswordLoginForUser( userId=arguments.userId ) ) {
