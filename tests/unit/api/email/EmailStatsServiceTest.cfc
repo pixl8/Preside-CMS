@@ -27,6 +27,73 @@ component extends="resources.HelperObjects.PresideBddTestCase" {
 				expect( mockLoggingService.$callLog().recomputeOpenAndClickCounts[ 1 ].templateId ).toBe( templateId );
 			} );
 		} );
+
+		describe( "getSummaryStats()", function(){
+			it( "should return a zero click to open rate, without error, when there are clicks but no opens", function(){
+				var service = _getService();
+
+				mockStatsDao.$( "selectData", _summaryCounts( sendCount=1, uniqueOpenCount=0, uniqueClickCount=1 ) );
+
+				var stats = service.getSummaryStats( templateId=CreateUUId() );
+
+				expect( stats.clickToOpenRate ).toBe( 0 );
+				expect( stats.clickThroughRate ).toBe( 100 );
+				expect( stats.openRate ).toBe( 0 );
+			} );
+
+			it( "should return a zero click to open rate when there are no opens and no clicks", function(){
+				var service = _getService();
+
+				mockStatsDao.$( "selectData", _summaryCounts( sendCount=10, uniqueOpenCount=0, uniqueClickCount=0 ) );
+
+				expect( service.getSummaryStats( templateId=CreateUUId() ).clickToOpenRate ).toBe( 0 );
+			} );
+
+			it( "should return a zero click to open rate when there are opens but no clicks", function(){
+				var service = _getService();
+
+				mockStatsDao.$( "selectData", _summaryCounts( sendCount=10, uniqueOpenCount=4, uniqueClickCount=0 ) );
+
+				expect( service.getSummaryStats( templateId=CreateUUId() ).clickToOpenRate ).toBe( 0 );
+			} );
+
+			it( "should calculate the click to open rate as unique clicks as a percentage of unique opens", function(){
+				var service = _getService();
+
+				mockStatsDao.$( "selectData", _summaryCounts( sendCount=20, uniqueOpenCount=8, uniqueClickCount=2 ) );
+
+				var stats = service.getSummaryStats( templateId=CreateUUId() );
+
+				expect( stats.clickToOpenRate ).toBe( 25 );
+				expect( stats.openRate ).toBe( 40 );
+				expect( stats.clickThroughRate ).toBe( 10 );
+			} );
+		} );
+	}
+
+	private query function _summaryCounts(
+		  numeric sendCount        = 0
+		, numeric uniqueOpenCount  = 0
+		, numeric uniqueClickCount = 0
+	) {
+		var counts = QueryNew( "send_count_filtered,send_count,delivery_count,fail_count,unique_open_count,open_count,unique_click_count,click_count,unsubscribe_count,spam_count,bot_open_count,bot_click_count" );
+
+		QueryAddRow( counts, {
+			  send_count_filtered = arguments.sendCount
+			, send_count          = arguments.sendCount
+			, delivery_count      = arguments.sendCount
+			, fail_count          = 0
+			, unique_open_count   = arguments.uniqueOpenCount
+			, open_count          = arguments.uniqueOpenCount
+			, unique_click_count  = arguments.uniqueClickCount
+			, click_count         = arguments.uniqueClickCount
+			, unsubscribe_count   = 0
+			, spam_count          = 0
+			, bot_open_count      = 0
+			, bot_click_count     = 0
+		} );
+
+		return counts;
 	}
 
 	private any function _getService() {

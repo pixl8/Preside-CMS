@@ -167,7 +167,7 @@ component {
 		stats.openRate         = stats.sendCount        ? ( ( stats.uniqueOpenCount  / stats.sendCount       ) * 100 ) : 0;
 		stats.clickThroughRate = stats.sendCount        ? ( ( stats.uniqueClickCount / stats.sendCount       ) * 100 ) : 0;
 		stats.complaintRate    = stats.sendCount        ? ( ( stats.complaintCount   / stats.sendCount       ) * 100 ) : 0;
-		stats.clickToOpenRate  = stats.uniqueClickCount ? ( ( stats.uniqueClickCount / stats.uniqueOpenCount ) * 100 ) : 0;
+		stats.clickToOpenRate  = stats.uniqueOpenCount  ? ( ( stats.uniqueClickCount / stats.uniqueOpenCount ) * 100 ) : 0;
 		stats.hasClicks        = stats.totalClickCount  > 0;
 		stats.hasBounces       = stats.bounceCount      > 0;
 		stats.hasUnsubscribes  = stats.unsubscribeCount > 0;
