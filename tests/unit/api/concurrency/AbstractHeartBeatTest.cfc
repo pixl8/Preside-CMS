@@ -171,12 +171,20 @@ component extends="testbox.system.BaseSpec" {
 		return executor;
 	}
 
+	private any function _getThreadClass() {
+		if ( !StructKeyExists( variables, "_threadClass" ) ) {
+			variables._threadClass = CreateObject( "java", "java.lang.Thread" );
+		}
+
+		return variables._threadClass;
+	}
+
 	private void function _interruptCurrentThread() {
-		CreateObject( "java", "java.lang.Thread" ).currentThread().interrupt();
+		_getThreadClass().currentThread().interrupt();
 	}
 
 	private void function _clearInterruptedFlag() {
-		CreateObject( "java", "java.lang.Thread" ).interrupted();
+		_getThreadClass().interrupted();
 	}
 
 }
