@@ -124,7 +124,7 @@ jobs:
 
       - name: Publish to forgebox
         if: "env.PUBLISH_PRESIDE == 'true'"
-        uses: pixl8/github-action-box-publish@v3
+        uses: pixl8/github-action-box-publish@v8
         with:
           forgebox_user: pixl8
           forgebox_pass: ${{ secrets.FORGEBOX_PASS }}
