@@ -2,7 +2,7 @@
 <!--#!autodoc
 System config form: Admin login security
 
-This form is used for managing settings for two factor authentication, admin 'remember me', etc.
+This form is used for managing settings for two factor authentication, admin 'remember me', login lockout, etc.
 -->
 <form i18nBaseUri="system-config.admin-login-security:" feature="admin">
 	<tab id="rememberme" sortorder="10">
@@ -17,6 +17,26 @@ This form is used for managing settings for two factor authentication, admin 're
 			<field name="tfa_app_name"     control="textinput"     required="false" />
 			<field name="tfa_enforced"     control="yesNoSwitch"   required="false" />
 			<field name="tfa_trust_period" control="spinner"       required="false" defaultvalue="7" minValue="0"/>
+		</fieldset>
+	</tab>
+	<tab id="lockout" sortorder="30">
+		<fieldset id="lockout" sortorder="10">
+			<field name="login_max_attempts"       control="spinner"     required="false" defaultvalue="0"  minValue="0" />
+			<field name="login_lockout_minutes"    control="spinner"     required="false" defaultvalue="15" minValue="1" />
+			<field name="login_lockout_by_account" control="yesNoSwitch" required="false" defaultvalue="true" />
+			<field name="login_lockout_by_ip"      control="yesNoSwitch" required="false" defaultvalue="false" />
+		</fieldset>
+	</tab>
+	<tab id="passwordreset" sortorder="40">
+		<fieldset id="passwordreset" sortorder="10">
+			<field name="password_reset_max_attempts"    control="spinner" required="false" defaultvalue="0"   minValue="0" />
+			<field name="password_reset_window_seconds"  control="spinner" required="false" defaultvalue="300" minValue="1" />
+			<field name="max_login_password_length"      control="spinner" required="false" defaultvalue="72"  minValue="8" />
+		</fieldset>
+	</tab>
+	<tab id="loginproviders" sortorder="50">
+		<fieldset id="loginproviders" sortorder="10">
+			<field name="restrict_preside_login_to_system_user" control="yesNoSwitch" required="false" defaultvalue="false" />
 		</fieldset>
 	</tab>
 </form>

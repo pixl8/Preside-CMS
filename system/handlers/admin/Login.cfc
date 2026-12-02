@@ -45,7 +45,6 @@ component extends="preside.system.base.AdminHandler" {
 	}
 
 	public void function login( event, rc, prc ) {
-		var user                   = "";
 		var postLoginUrl           = event.getValue( name="postLoginUrl", defaultValue="" );
 		var isRememberMeEnabled    = IsTrue( getSystemSetting( "admin-login-security", "rememberme_enabled" ) );
 		var rememberMeExpiryInDays = Val( getSystemSetting( "admin-login-security", "rememberme_expiry_in_days", 30 ) );
@@ -54,15 +53,20 @@ component extends="preside.system.base.AdminHandler" {
 			, password             = rc.password ?: ""
 			, rememberLogin        = isRememberMeEnabled && IsTrue( rc.rememberMe ?: "" )
 			, rememberExpiryInDays = rememberMeExpiryInDays
+			, loginProvider        = "preside"
 		);
 
 		if ( loggedIn ) {
 			event.postAdminLogin();
 		} else {
+			var loginId = rc.loginId ?: "";
+			var message = loginService.isLoginLockedOut( loginId=loginId ) ? "LOGIN_LOCKED" : "LOGIN_FAILED";
+
 			event.announceInterception( state="onAdminLoginFailure", interceptData={ loginid=rc.loginid ?: "" } );
 			setNextEvent( url=event.buildAdminLink( linkto="login" ), persistStruct={
 				  postLoginUrl = postLoginUrl
-				, message      = "LOGIN_FAILED"
+				, loginId      = loginId
+				, message      = message
 			} );
 		}
 	}
@@ -157,7 +161,7 @@ component extends="preside.system.base.AdminHandler" {
 	}
 
 	public void function forgottenPassword( event, rc, prc ) {
-		if ( event.isAdminUser() ){
+		if ( event.isAdminUser() && !Len( Trim( rc.message ?: "" ) ) ) {
 			_redirectToDefaultAdminEvent( event );
 		}
 		if ( !loginProviderService.isProviderEnabled( "preside" ) ) {
@@ -172,15 +176,19 @@ component extends="preside.system.base.AdminHandler" {
 			setNextEvent( url=event.buildAdminLink( linkto="login" ) );
 		}
 
-		if ( loginService.sendPasswordResetInstructions( rc.loginId ?: "" ) ) {
-			setNextEvent( url=event.buildAdminLink( linkTo="login.forgottenPassword" ), persistStruct={
-				message = "PASSWORD_RESET_INSTRUCTIONS_SENT"
-			} );
+		if ( event.isAdminUser() ) {
+			loginService.logout();
 		}
 
-		setNextEvent( url=event.buildAdminLink( linkTo="login.forgottenPassword" ), persistStruct={
-			message = "LOGINID_NOT_FOUND"
-		} );
+		if ( loginService.isPasswordResetRateLimited() ) {
+			loginService.runDummyPasswordCheckForTiming();
+		} else {
+			loginService.recordPasswordResetRequest();
+			loginService.sendPasswordResetInstructions( rc.loginId ?: "" );
+		}
+
+		rc.message = "PASSWORD_RESET_INSTRUCTIONS_SENT";
+		event.setView( "/admin/login/forgottenPassword" );
 	}
 
 	public void function resetPassword( event, rc, prc ) {
