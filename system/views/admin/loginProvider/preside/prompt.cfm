@@ -19,6 +19,11 @@
 				<p>#translateResource( 'cms:login.failed.error' )#</p>
 			</div>
 		</cfcase>
+		<cfcase value="LOGIN_LOCKED">
+			<div class="alert alert-block alert-danger">
+				<p>#translateResource( 'cms:login.locked.error' )#</p>
+			</div>
+		</cfcase>
 		<cfcase value="FIRST_TIME_USER_SETUP">
 			<div class="alert alert-block alert-success">
 				<p>#translateResource( 'cms:login.user.setup.confirmation' )#</p>
