@@ -159,6 +159,30 @@ Cypress.Commands.add( "createAdminQaUserViaUi", ( {
 	cy.get( "form" ).first().submit();
 } );
 
+Cypress.Commands.add( "ensureAdminSubscribedToLoginSecurityAlerts", () => {
+	cy.visit( "/admin/notifications/preferences/" );
+	cy.get( "form#preferences-form, form.edit-object-form" ).should( "exist" ).then( ( $form ) => {
+		const action = $form.attr( "action" ) || "/admin/notifications/savePreferencesAction/";
+		const formData = {};
+
+		$form.serializeArray().forEach( ( field ) => {
+			if ( field.name === "subscriptions" ) {
+				return;
+			}
+			formData[ field.name ] = field.value;
+		} );
+
+		formData.subscriptions = "all";
+
+		cy.request( {
+			  method : "POST"
+			, url    : action
+			, form   : true
+			, body   : formData
+		} );
+	} );
+} );
+
 Cypress.Commands.add( "clearAdminUserLoginLockoutViaUi", ( { knownAs } = {} ) => {
 	expect( knownAs, "knownAs" ).to.be.a( "string" ).and.not.be.empty;
 

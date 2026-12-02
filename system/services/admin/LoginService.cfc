@@ -101,6 +101,13 @@ component displayName="Admin login service" {
 				, type   = "user"
 				, detail = { login_provider="preside" }
 			);
+			_raiseAdminLoginSecurityAlert(
+				  eventType = "login_method_denied"
+				, loginId   = arguments.loginId
+				, ipAddress = ipAddress
+				, userId    = usr.id
+				, detail    = { login_provider="preside" }
+			);
 			_recordFailedLoginAttempt( loginId=arguments.loginId, ipAddress=ipAddress, userId=usr.id );
 			return false;
 		}
@@ -347,6 +354,13 @@ component displayName="Admin login service" {
 					, type   = "user"
 					, detail = { login_provider="preside", context="password_reset" }
 				);
+				_raiseAdminLoginSecurityAlert(
+					  eventType = "login_method_denied"
+					, loginId   = arguments.loginId
+					, ipAddress = _getClientIp()
+					, userId    = userRecord.id
+					, detail    = { login_provider="preside", context="password_reset" }
+				);
 			}
 		}
 
@@ -422,6 +436,11 @@ component displayName="Admin login service" {
 				, action = "password_reset_rate_limited"
 				, type   = "user"
 				, detail = { ip_address=arguments.ipAddress, count=attemptCount }
+			);
+			_raiseAdminLoginSecurityAlert(
+				  eventType = "password_reset_rate_limited"
+				, ipAddress = arguments.ipAddress
+				, detail    = { ip_address=arguments.ipAddress, count=attemptCount }
 			);
 		}
 	}
@@ -1289,6 +1308,68 @@ component displayName="Admin login service" {
 				, type   = "user"
 				, detail = arguments.detail
 			);
+			_raiseAdminLoginSecurityAlert(
+				  eventType = "login_lockout"
+				, loginId   = arguments.detail.login_id   ?: ""
+				, ipAddress = arguments.detail.ip_address ?: ""
+				, userId    = arguments.userId
+				, detail    = arguments.detail
+			);
+
+			if ( arguments.stateType == "login_user" && Len( Trim( arguments.userId ) ) ) {
+				_sendAdminLoginLockoutEmail(
+					  userId          = arguments.userId
+					, loginId         = arguments.detail.login_id ?: ""
+					, lockoutMinutes  = arguments.lockoutMinutes
+				);
+			}
+		}
+	}
+
+	private void function _raiseAdminLoginSecurityAlert(
+		  required string eventType
+		,          string loginId   = ""
+		,          string ipAddress = ""
+		,          string userId    = ""
+		,          struct detail    = {}
+	) {
+		try {
+			$createNotification(
+				  topic = "AdminLoginSecurityAlert"
+				, type  = "ALERT"
+				, data  = {
+					  event_type = arguments.eventType
+					, login_id   = arguments.loginId
+					, ip_address = arguments.ipAddress
+					, user_id    = arguments.userId
+					, detail     = arguments.detail
+				  }
+			);
+		} catch ( any e ) {
+			$raiseError( e );
+		}
+	}
+
+	private void function _sendAdminLoginLockoutEmail(
+		  required string  userId
+		,          string  loginId        = ""
+		,          numeric lockoutMinutes = 0
+	) {
+		if ( !Len( Trim( arguments.userId ) ) ) {
+			return;
+		}
+
+		try {
+			_getEmailService().send(
+				  template    = "adminLoginLockout"
+				, recipientId = arguments.userId
+				, args        = {
+					  login_id         = arguments.loginId
+					, lockout_minutes  = arguments.lockoutMinutes
+				  }
+			);
+		} catch ( any e ) {
+			$raiseError( e );
 		}
 	}
 

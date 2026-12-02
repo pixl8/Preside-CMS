@@ -35,11 +35,14 @@
 
 			loginService = getMockBox().createMock( object=loginService );
 			loginService.$( "$audit" );
+			loginService.$( "$createNotification" );
+			loginService.$( "$raiseError" );
 			loginService.$( "_autoLogin", false );
 			loginService.$( "_deleteRememberMeCookie" );
 			loginService.$( "$getRequestContext", mockRequestContext );
 			loginService.$( "$getPresideSetting", 0 );
 			loginService.$( "$getPresideObject", mockLoginSecurityStateDao );
+			mockEmailService.$( "send" );
 			loginService.$property( propertyName="$helpers", mock={ isTrue=function( required any value ) {
 				return IsBoolean( arguments.value ) && arguments.value;
 			} } );
