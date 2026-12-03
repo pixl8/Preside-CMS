@@ -821,7 +821,7 @@ component {
 		settings.uploads_directory = ExpandPath( "/uploads" );
 		settings.storageProviders = { filesystem = { class="preside.system.services.fileStorage.fileSystemStorageProvider" } };
 		settings.assetManager = {
-			  maxFileSize       = "5"
+			  maxFileSize       = "10"
 			, chunkingThreshold = "10"
 			, derivativeLimits  = { maxHeight=0, maxWidth=0, maxResolution=0, tooBigPlaceholder="/preside/system/assets/images/placeholders/largeimage.jpg" }
 			, types             = _getConfiguredFileTypes()
