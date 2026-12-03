@@ -19,6 +19,7 @@ component displayName="AssetManager Service" {
 	 * @configuredTypesByGroup.inject     coldbox:setting:assetManager.types
 	 * @configuredFolders.inject          coldbox:setting:assetManager.folders
 	 * @derivativeLimits.inject           coldbox:setting:assetManager.derivativeLimits
+	 * @defaultMaxFileSize.inject         coldbox:setting:assetManager.maxFileSize
 	 * @renderedAssetCache.inject         cachebox:renderedAssetCache
 	 */
 	public any function init(
@@ -33,6 +34,7 @@ component displayName="AssetManager Service" {
 		,          struct configuredTypesByGroup = {}
 		,          struct derivativeLimits       = {}
 		,          struct configuredFolders      = {}
+		,          string defaultMaxFileSize     = "10"
 	) {
 
 		_setDefaultStorageProvider( arguments.defaultStorageProvider );
@@ -43,6 +45,7 @@ component displayName="AssetManager Service" {
 		_setDerivativeGeneratorService( arguments.derivativeGeneratorService );
 		_setRenderedAssetCache( arguments.renderedAssetCache );
 		_setDerivativeLimits( arguments.derivativeLimits );
+		_setDefaultMaxFileSize( arguments.defaultMaxFileSize );
 
 		_setConfiguredDerivatives( arguments.configuredDerivatives );
 		_setConfiguredFolders( arguments.configuredFolders );
@@ -202,12 +205,16 @@ component displayName="AssetManager Service" {
 
 		return {
 			  allowedExtensions = ArrayToList( folderSettings.allowed_filetypes )
-			, maxFileSize       = IsNumeric( folderSettings.max_filesize_in_mb ) ? folderSettings.max_filesize_in_mb : 10
+			, maxFileSize       = IsNumeric( folderSettings.max_filesize_in_mb ) ? folderSettings.max_filesize_in_mb : getDefaultMaxFileSize()
 			, minImageWidth     = IsNumeric( folderSettings.min_width_in_px )    ? folderSettings.min_width_in_px    : 0
 			, maxImageWidth     = IsNumeric( folderSettings.max_width_in_px )    ? folderSettings.max_width_in_px    : 0
 			, minImageHeight    = IsNumeric( folderSettings.min_height_in_px )   ? folderSettings.min_height_in_px   : 0
 			, maxImageHeight    = IsNumeric( folderSettings.max_height_in_px )   ? folderSettings.max_height_in_px   : 0
 		};
+	}
+
+	public numeric function getDefaultMaxFileSize() {
+		return _defaultMaxFileSize;
 	}
 
 	public boolean function areAssetsAllowedInFolder(
@@ -2878,6 +2885,10 @@ component displayName="AssetManager Service" {
 			, maxResolution     = Val( arguments.derivativeLimits.maxResolution ?: "" )
 			, tooBigPlaceholder = arguments.derivativeLimits.tooBigPlaceholder ?: "/preside/system/assets/images/placeholders/largeimage.jpg"
 		};
+	}
+
+	private void function _setDefaultMaxFileSize( required string defaultMaxFileSize ) {
+		_defaultMaxFileSize = IsNumeric( Trim( arguments.defaultMaxFileSize ) ) ? Val( arguments.defaultMaxFileSize ) : 10;
 	}
 
 	private struct function _getConfiguredFolders() {

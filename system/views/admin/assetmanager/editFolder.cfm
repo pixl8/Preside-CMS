@@ -19,6 +19,9 @@
 		, editRecordAction  = event.buildAdminLink( linkTo='assetmanager.editFolderAction', queryString='folder=#( rc.folder ? : "" )#' )
 		, cancelAction      = event.buildAdminLink( linkTo='assetmanager.index' )
 		, mergeWithFormName = isRootFolder ? "preside-objects.asset_folder.admin.edit.root" : ""
-		, additionalArgs    = { fields = { parent_folder = { excludeDescendants = rc.folder ?: "" } } }
+		, additionalArgs    = { fields = {
+			  parent_folder      = { excludeDescendants = rc.folder ?: "" }
+			, max_filesize_in_mb = { help = prc.maxFileSizeHelp ?: "" }
+		} }
 	} )#
 </cfoutput>

@@ -19,5 +19,6 @@
 		, addRecordAction       = event.buildAdminLink( linkTo='assetmanager.addFolderAction', queryString=folderQS )
 		, allowAddAnotherSwitch = true
 		, cancelAction          = event.buildAdminLink( linkTo='assetmanager.index', querystring=folderQS )
+		, additionalArgs        = { fields = { max_filesize_in_mb = { help = prc.maxFileSizeHelp ?: "" } } }
 	} )#
 </cfoutput>
