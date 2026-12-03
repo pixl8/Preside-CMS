@@ -519,10 +519,139 @@ component extends="testbox.system.BaseSpec"{
 			} );
 
 		} );
+
+		describe( "Folder upload restrictions when no folder in the chain sets a max file size", function(){
+
+			it( "should fall back to the configured system default max file size", function(){
+				var service  = _getService( defaultMaxFileSize="25" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", {} );
+
+				expect( service.getFolderRestrictions( id=folderId ).maxFileSize ).toBe( 25 );
+			} );
+
+			it( "should fall back to 10 MB when the configured system default is blank", function(){
+				var service  = _getService( defaultMaxFileSize="" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", {} );
+
+				expect( service.getFolderRestrictions( id=folderId ).maxFileSize ).toBe( 10 );
+			} );
+
+			it( "should treat a configured system default of zero as no limit", function(){
+				var service  = _getService( defaultMaxFileSize="0" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings" ).$callback( function(){ return {}; } );
+				service.$( "getFolder", QueryNew( "id,label", "varchar,varchar", [ [ folderId, "test" ] ] ) );
+				mockAssetDao.$( "dataExists", false );
+
+				expect( service.getDefaultMaxFileSize() ).toBe( 0 );
+				expect( service.getFolderRestrictions( id=folderId ).maxFileSize ).toBe( 0 );
+				expect( service.isAssetAllowedInFolder( type="pdf", size=500 * 1048576, folderId=folderId ) ).toBeTrue();
+			} );
+
+			it( "should still apply an ancestor folder limit when the system default is zero", function(){
+				var service  = _getService( defaultMaxFileSize="0" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", { max_filesize_in_mb=5 } );
+				service.$( "getFolder", QueryNew( "id,label", "varchar,varchar", [ [ folderId, "test" ] ] ) );
+				mockAssetDao.$( "dataExists", false );
+
+				expect( service.isAssetAllowedInFolder( type="pdf", size=6 * 1048576, folderId=folderId ) ).toBeFalse();
+			} );
+
+			it( "should use the max file size inherited from an ancestor folder over the system default", function(){
+				var service  = _getService( defaultMaxFileSize="25" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", { max_filesize_in_mb=120 } );
+
+				expect( service.getFolderRestrictions( id=folderId ).maxFileSize ).toBe( 120 );
+			} );
+
+			it( "should reject an upload larger than the configured system default", function(){
+				var service  = _getService( defaultMaxFileSize="5" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", {} );
+				service.$( "getFolder", QueryNew( "id,label", "varchar,varchar", [ [ folderId, "test" ] ] ) );
+				mockAssetDao.$( "dataExists", false );
+
+				expect( service.isAssetAllowedInFolder( type="pdf", size=6 * 1048576, folderId=folderId ) ).toBeFalse();
+
+				service.$( "getCascadingFolderSettings", {} );
+
+				expect( service.isAssetAllowedInFolder( type="pdf", size=4 * 1048576, folderId=folderId ) ).toBeTrue();
+			} );
+
+			it( "should accept an upload above the system default when an ancestor folder allows it", function(){
+				var service  = _getService( defaultMaxFileSize="5" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", { max_filesize_in_mb=20 } );
+				service.$( "getFolder", QueryNew( "id,label", "varchar,varchar", [ [ folderId, "test" ] ] ) );
+				mockAssetDao.$( "dataExists", false );
+
+				expect( service.isAssetAllowedInFolder( type="pdf", size=8 * 1048576, folderId=folderId ) ).toBeTrue();
+			} );
+
+			it( "should return the allowed file types inherited from an ancestor folder as period prefixed extensions", function(){
+				var service  = _getService( defaultMaxFileSize="5" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", { allowed_filetypes="pdf" } );
+				mockFileTypesService.$( "expandTypeList" ).$args( types=[ "pdf" ], prefixExtensionsWithPeriod=true ).$results( [ ".pdf" ] );
+
+				expect( service.getFolderRestrictions( id=folderId ).allowedExtensions ).toBe( ".pdf" );
+			} );
+
+		} );
+
+		describe( "Folder upload restrictions when a folder sets a max file size of zero", function(){
+
+			it( "should return zero rather than the system default when the folder sets zero", function(){
+				var service  = _getService( defaultMaxFileSize="25" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", { max_filesize_in_mb="0" } );
+
+				expect( service.getFolderRestrictions( id=folderId ).maxFileSize ).toBe( 0 );
+			} );
+
+			it( "should allow an upload of any size into a folder that sets zero", function(){
+				var service  = _getService( defaultMaxFileSize="5" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", { max_filesize_in_mb="0" } );
+				service.$( "getFolder", QueryNew( "id,label", "varchar,varchar", [ [ folderId, "test" ] ] ) );
+				mockAssetDao.$( "dataExists", false );
+
+				expect( service.isAssetAllowedInFolder( type="pdf", size=500 * 1048576, folderId=folderId ) ).toBeTrue();
+			} );
+
+			it( "should inherit zero for a sub-folder with a blank max file size beneath a zero parent", function(){
+				var service  = _getService( defaultMaxFileSize="5" );
+				var childId  = CreateUUId();
+				var parentId = CreateUUId();
+
+				service.$( "getFolder", QueryNew( "id,max_filesize_in_mb,allowed_filetypes", "varchar,varchar,varchar", [ [ childId, "", "" ] ] ) );
+				service.$( "getFolderAncestors", QueryNew( "id,max_filesize_in_mb,allowed_filetypes", "varchar,varchar,varchar", [ [ parentId, "0", "" ] ] ) );
+
+				var cascaded = service.getCascadingFolderSettings( id=childId, settings=[ "max_filesize_in_mb", "allowed_filetypes" ] );
+
+				expect( cascaded.max_filesize_in_mb ?: "" ).toBe( "0" );
+				expect( service.getFolderRestrictions( id=childId ).maxFileSize ).toBe( 0 );
+			} );
+
+		} );
 	}
 
 
-	private any function _getService() {
+	private any function _getService( string defaultMaxFileSize="10" ) {
 		mockDefaultStorageProvider     = CreateStub();
 		mockDocumentMetadataService    = CreateStub();
 		mockStorageLocationService     = CreateStub();
@@ -565,6 +694,7 @@ component extends="testbox.system.BaseSpec"{
 			, fileTypesService           = mockFileTypesService
 			, configuredFolders          = configuredFolders
 			, renderedAssetCache         = assetCache
+			, defaultMaxFileSize         = arguments.defaultMaxFileSize
 		);
 
 	}
