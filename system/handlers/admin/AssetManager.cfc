@@ -430,6 +430,8 @@ component extends="preside.system.base.AdminHandler" {
 
 	function addFolder( event, rc, prc ) {
 		_checkPermissions( argumentCollection=arguments, key="folders.add" );
+
+		prc.maxFileSizeHelp = _getMaxFileSizeHelp();
 	}
 
 	function addFolderAction( event, rc, prc ) {
@@ -491,7 +493,8 @@ component extends="preside.system.base.AdminHandler" {
 			messageBox.error( translateResource( uri="cms:assetmanager.folderNotFound.error" ) );
 			setNextEvent( url=event.buildAdminLink( linkTo="assetmanager.index" ) );
 		}
-		prc.record = queryRowToStruct( prc.record );
+		prc.record          = queryRowToStruct( prc.record );
+		prc.maxFileSizeHelp = _getMaxFileSizeHelp();
 
 		if ( isFeatureEnabled( "websiteUsers" ) ) {
 			var contextualAccessPerms = websitePermissionService.getContextualPermissions(
@@ -646,20 +649,13 @@ component extends="preside.system.base.AdminHandler" {
 		var assetManagerSettings = getSetting( name="assetManager" );
 		var maxFileSize       = Val( assetManagerSettings.maxFileSize    ?: 100 );
 		var chunkingThreshold = Val( assetManagerSettings.chunkingThreshold ?: 10 );
-		var allowedTypes      = "";
 		var extensionList     = "";
 
 		if ( folder.recordCount ) {
-			if ( Val( folder.max_filesize_in_mb ?: 0 ) ) {
-				maxFileSize = Val( folder.max_filesize_in_mb );
-			}
-			if ( Len( Trim( folder.allowed_filetypes ?: "" ) ) ) {
-				allowedTypes  = folder.allowed_filetypes;
-				extensionList = "";
-				assetManagerService.expandTypeList( ListToArray( allowedTypes ) ).each( function( type ){
-					extensionList = ListAppend( extensionList, ".#type#" );
-				} );
-			}
+			var restrictions = assetManagerService.getFolderRestrictions( id=folder.id );
+
+			maxFileSize   = Val( restrictions.maxFileSize );
+			extensionList = restrictions.allowedExtensions;
 		}
 
 		if ( extensionList == "" ) {
@@ -703,19 +699,10 @@ component extends="preside.system.base.AdminHandler" {
 		if ( Len( Trim( folderId ) ) ) {
 			var folder = assetManagerService.getFolder( id=folderId );
 			if ( folder.recordCount ) {
-				// maxFileSize: use folder-specific limit only if explicitly set
-				if ( Val( folder.max_filesize_in_mb ?: 0 ) ) {
-					maxFileSize = Val( folder.max_filesize_in_mb );
-				}
+				var restrictions = assetManagerService.getFolderRestrictions( id=folder.id );
 
-				// allowedExtensions: use the same logic as uploadAssets to guarantee
-				// the extension list format is identical between page load and AJAX recheck
-				if ( Len( Trim( folder.allowed_filetypes ?: "" ) ) ) {
-					extensionList = "";
-					assetManagerService.expandTypeList( ListToArray( folder.allowed_filetypes ) ).each( function( type ){
-						extensionList = ListAppend( extensionList, ".#type#" );
-					} );
-				}
+				maxFileSize   = Val( restrictions.maxFileSize );
+				extensionList = restrictions.allowedExtensions;
 			}
 		}
 
@@ -1623,6 +1610,15 @@ component extends="preside.system.base.AdminHandler" {
 	}
 
 // PRIVATE HELPERS
+	private string function _getMaxFileSizeHelp() {
+		var defaultMaxFileSize = Val( getSetting( name="assetManager" ).maxFileSize ?: 10 );
+
+		return translateResource(
+			  uri  = "preside-objects.asset_folder:field.max_filesize_in_mb.help"
+			, data = [ defaultMaxFileSize ? defaultMaxFileSize : 10 ]
+		);
+	}
+
 	private string function _buildSystemExtensionList() {
 		var extensionList = "";
 		var allTypeGroups = StructKeyList( getSetting( name="assetManager" ).types ?: {} );
