@@ -522,7 +522,7 @@ component extends="preside.system.base.AdminHandler" {
 			messageBox.error( translateResource( "cms:assetmanager.edit.folder.validation.error" ) );
 			persist = formData;
 			persist.validationResult = validationResult;
-			setNextEvent( url=event.buildAdminLink( linkTo="assetManager.editFolder", querystring="folder=#parentFolder#&id=#folderId#" ), persistStruct=persist );
+			setNextEvent( url=event.buildAdminLink( linkTo="assetManager.editFolder", querystring="folder=#folderId#&id=#folderId#" ), persistStruct=persist );
 		}
 
 		try {
@@ -530,7 +530,7 @@ component extends="preside.system.base.AdminHandler" {
 		} catch ( any e ) {
 			logError( e );
 			messageBox.error( translateResource( "cms:assetmanager.edit.folder.unexpected.error" ) );
-			setNextEvent( url=event.buildAdminLink( linkTo="assetManager.editFolder", querystring="folder=#parentFolder#&id=#folderId#" ), persistStruct=formData );
+			setNextEvent( url=event.buildAdminLink( linkTo="assetManager.editFolder", querystring="folder=#folderId#&id=#folderId#" ), persistStruct=formData );
 		}
 
 		websitePermissionService.syncContextPermissions(
@@ -586,7 +586,7 @@ component extends="preside.system.base.AdminHandler" {
 			messageBox.error( translateResource( "cms:assetmanager.edit.folder.validation.error" ) );
 			persist = formData;
 			persist.validationResult = validationResult;
-			setNextEvent( url=event.buildAdminLink( linkTo="assetManager.setfolderlocation", querystring="folder=#parentFolder#&id=#folderId#" ), persistStruct=persist );
+			setNextEvent( url=event.buildAdminLink( linkTo="assetManager.setfolderlocation", querystring="folder=#folderId#&id=#folderId#" ), persistStruct=persist );
 		}
 
 		try {
@@ -594,7 +594,7 @@ component extends="preside.system.base.AdminHandler" {
 		} catch ( any e ) {
 			logError( e );
 			messageBox.error( translateResource( "cms:assetmanager.edit.folder.unexpected.error" ) );
-			setNextEvent( url=event.buildAdminLink( linkTo="assetManager.setfolderlocation", querystring="folder=#parentFolder#&id=#folderId#" ), persistStruct=formData );
+			setNextEvent( url=event.buildAdminLink( linkTo="assetManager.setfolderlocation", querystring="folder=#folderId#&id=#folderId#" ), persistStruct=formData );
 		}
 
 		messageBox.info( translateResource( uri="cms:assetmanager.folder.location.set.confirmation", data=[ prc.folder.label ?: '' ] ) );
