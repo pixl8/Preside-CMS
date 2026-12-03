@@ -15,7 +15,14 @@
 	// CHUNKING_THRESHOLD: files larger than this are uploaded in chunks to avoid proxy/CDN request size limits.
 	// This is NOT Preside's file size limit - Preside's limit is enforced separately via maxFileSize/Dropzone.
 	var CHUNKING_THRESHOLD = ( cfrequest.chunkingThreshold !== undefined ? cfrequest.chunkingThreshold : 10 ) * 1024 * 1024;
-	
+
+	var resolveMaxFileSize = function( maxFileSize ) {
+		if ( maxFileSize === 0 || maxFileSize === "0" ) {
+			return Infinity;
+		}
+		return maxFileSize || 100;
+	};
+
 	var $form = $( "#add-assets-form" );
 	var $uploadTemplate = $( "#file-preview-template" );
 	
@@ -39,7 +46,7 @@
 			parallelUploads: cfrequest.parallelUploads || 5,
 			autoQueue: false,
 			clickable: ".choose-files-trigger",
-			maxFilesize: cfrequest.maxFileSize || 100,
+			maxFilesize: resolveMaxFileSize( cfrequest.maxFileSize ),
 			maxFiles: cfrequest.maxFiles || null,
 			acceptedFiles: cfrequest.allowedExtensions || '',
 			dictDefaultMessage: i18n.translateResource( "cms:assetmanager.uploader.messages.dictDefaultMessage" ),
@@ -260,7 +267,7 @@
 		// Re-validate queued files when folder selection changes.
 		// Restrictions (max size, allowed types) are per-folder so changing folder
 		// must re-check any files already queued — otherwise users could bypass limits.
-		var currentMaxFileSize        = cfrequest.maxFileSize        || 100;
+		var currentMaxFileSize        = resolveMaxFileSize( cfrequest.maxFileSize );
 		var currentAllowedExtensions  = ( cfrequest.allowedExtensions || "" ).toLowerCase().split( "," ).filter( function( s ) { return s.length; } );
 
 		$form.on( "change", "[name='asset_folder']", function() {
@@ -272,7 +279,7 @@
 				data:     { folder: folderId },
 				dataType: "json",
 				success: function( restrictions ) {
-					currentMaxFileSize       = restrictions.maxFileSize       || 100;
+					currentMaxFileSize       = resolveMaxFileSize( restrictions.maxFileSize );
 					currentAllowedExtensions = ( restrictions.allowedExtensions || "" ).toLowerCase().split( "," ).filter( function( s ) { return s.length; } );
 
 					// Update Dropzone's own validation so newly added files use the new limits
