@@ -208,12 +208,16 @@ component displayName="AssetManager Service" {
 
 		return {
 			  allowedExtensions = ArrayToList( folderSettings.allowed_filetypes )
-			, maxFileSize       = IsNumeric( folderSettings.max_filesize_in_mb ) ? folderSettings.max_filesize_in_mb : _getDefaultMaxFileSize()
+			, maxFileSize       = IsNumeric( folderSettings.max_filesize_in_mb ) ? folderSettings.max_filesize_in_mb : getDefaultMaxFileSize()
 			, minImageWidth     = IsNumeric( folderSettings.min_width_in_px )    ? folderSettings.min_width_in_px    : 0
 			, maxImageWidth     = IsNumeric( folderSettings.max_width_in_px )    ? folderSettings.max_width_in_px    : 0
 			, minImageHeight    = IsNumeric( folderSettings.min_height_in_px )   ? folderSettings.min_height_in_px   : 0
 			, maxImageHeight    = IsNumeric( folderSettings.max_height_in_px )   ? folderSettings.max_height_in_px   : 0
 		};
+	}
+
+	public numeric function getDefaultMaxFileSize() {
+		return _defaultMaxFileSize;
 	}
 
 	public boolean function areAssetsAllowedInFolder(
@@ -2823,11 +2827,8 @@ component displayName="AssetManager Service" {
 		};
 	}
 
-	private numeric function _getDefaultMaxFileSize() {
-		return _defaultMaxFileSize;
-	}
 	private void function _setDefaultMaxFileSize( required string defaultMaxFileSize ) {
-		_defaultMaxFileSize = Val( arguments.defaultMaxFileSize ) ? Val( arguments.defaultMaxFileSize ) : 10;
+		_defaultMaxFileSize = IsNumeric( Trim( arguments.defaultMaxFileSize ) ) ? Val( arguments.defaultMaxFileSize ) : 10;
 	}
 
 	private struct function _getConfiguredFolders() {

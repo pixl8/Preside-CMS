@@ -16,11 +16,14 @@
 	// This is NOT Preside's file size limit - Preside's limit is enforced separately via maxFileSize/Dropzone.
 	var CHUNKING_THRESHOLD = ( cfrequest.chunkingThreshold !== undefined ? cfrequest.chunkingThreshold : 10 ) * 1024 * 1024;
 
+	var DEFAULT_MAX_FILE_SIZE = 10;
 	var resolveMaxFileSize = function( maxFileSize ) {
-		if ( maxFileSize === 0 || maxFileSize === "0" ) {
-			return Infinity;
+		if ( maxFileSize === undefined || maxFileSize === null || String( maxFileSize ).trim() === "" || isNaN( maxFileSize ) ) {
+			return DEFAULT_MAX_FILE_SIZE;
 		}
-		return maxFileSize || 100;
+		maxFileSize = parseFloat( maxFileSize );
+
+		return maxFileSize === 0 ? Infinity : maxFileSize;
 	};
 
 	var $form = $( "#add-assets-form" );

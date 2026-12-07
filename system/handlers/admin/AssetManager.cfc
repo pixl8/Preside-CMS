@@ -646,17 +646,10 @@ component extends="preside.system.base.AdminHandler" {
 
 		var folderId          = rc.folder  ?: "";
 		var folder            = prc.folder ?: queryNew("");
-		var assetManagerSettings = getSetting( name="assetManager" );
-		var maxFileSize       = Val( assetManagerSettings.maxFileSize    ?: 100 );
-		var chunkingThreshold = Val( assetManagerSettings.chunkingThreshold ?: 10 );
-		var extensionList     = "";
-
-		if ( folder.recordCount ) {
-			var restrictions = assetManagerService.getFolderRestrictions( id=folder.id );
-
-			maxFileSize   = Val( restrictions.maxFileSize );
-			extensionList = restrictions.allowedExtensions;
-		}
+		var chunkingThreshold = Val( getSetting( name="assetManager" ).chunkingThreshold ?: 10 );
+		var restrictions      = _getUploadFolderRestrictions( folderId=folder.recordCount ? folder.id : "" );
+		var maxFileSize       = Val( restrictions.maxFileSize );
+		var extensionList     = restrictions.allowedExtensions;
 
 		if ( extensionList == "" ) {
 			extensionList = _buildSystemExtensionList();
@@ -689,22 +682,12 @@ component extends="preside.system.base.AdminHandler" {
 	function getUploadRestrictions( event, rc, prc ) {
 		_checkPermissions( argumentCollection=arguments, key="assets.upload" );
 
-		var folderId             = rc.folder ?: "";
-		var assetManagerSettings = getSetting( name="assetManager" );
-		var systemMaxFileSize    = Val( assetManagerSettings.maxFileSize    ?: 100 );
-		var chunkingThreshold    = Val( assetManagerSettings.chunkingThreshold ?: 10 );
-		var maxFileSize          = systemMaxFileSize;
-		var extensionList        = "";
-
-		if ( Len( Trim( folderId ) ) ) {
-			var folder = assetManagerService.getFolder( id=folderId );
-			if ( folder.recordCount ) {
-				var restrictions = assetManagerService.getFolderRestrictions( id=folder.id );
-
-				maxFileSize   = Val( restrictions.maxFileSize );
-				extensionList = restrictions.allowedExtensions;
-			}
-		}
+		var folderId          = rc.folder ?: "";
+		var folder            = Len( Trim( folderId ) ) ? assetManagerService.getFolder( id=folderId ) : QueryNew( "" );
+		var chunkingThreshold = Val( getSetting( name="assetManager" ).chunkingThreshold ?: 10 );
+		var restrictions      = _getUploadFolderRestrictions( folderId=folder.recordCount ? folder.id : "" );
+		var maxFileSize       = Val( restrictions.maxFileSize );
+		var extensionList     = restrictions.allowedExtensions;
 
 		if ( extensionList == "" ) {
 			extensionList = _buildSystemExtensionList();
@@ -1129,7 +1112,7 @@ component extends="preside.system.base.AdminHandler" {
 		var multiple             = rc.multiple     ?: "";
 		var allowedTypes         = rc.allowedTypes ?: "";
 		var assetManagerSettings = getSetting( name="assetManager" );
-		var maxFileSize          = Val( rc.maxFileSize ?: "" ) > 0 ? Val( rc.maxFileSize ) : Val( assetManagerSettings.maxFileSize ?: 100 );
+		var maxFileSize          = IsNumeric( Trim( rc.maxFileSize ?: "" ) ) ? Val( rc.maxFileSize ) : Val( _getUploadFolderRestrictions().maxFileSize );
 		var chunkingThreshold    = Val( assetManagerSettings.chunkingThreshold ?: 10 );
 		var extensionList        = "";
 
@@ -1611,11 +1594,21 @@ component extends="preside.system.base.AdminHandler" {
 
 // PRIVATE HELPERS
 	private string function _getMaxFileSizeHelp() {
-		var defaultMaxFileSize = Val( getSetting( name="assetManager" ).maxFileSize ?: 10 );
+		var defaultMaxFileSize = assetManagerService.getDefaultMaxFileSize();
+
+		if ( !defaultMaxFileSize ) {
+			return translateResource( uri="preside-objects.asset_folder:field.max_filesize_in_mb.help.nolimit" );
+		}
 
 		return translateResource(
 			  uri  = "preside-objects.asset_folder:field.max_filesize_in_mb.help"
-			, data = [ defaultMaxFileSize ? defaultMaxFileSize : 10 ]
+			, data = [ defaultMaxFileSize ]
+		);
+	}
+
+	private struct function _getUploadFolderRestrictions( string folderId="" ) {
+		return assetManagerService.getFolderRestrictions(
+			id = Len( Trim( arguments.folderId ) ) ? arguments.folderId : assetManagerService.getRootFolderId()
 		);
 	}
 

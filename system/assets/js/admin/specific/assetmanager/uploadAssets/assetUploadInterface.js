@@ -260,7 +260,11 @@
 			, parallelUploads              : cfrequest.parallelUploads || 5
 			, autoQueue                    : false
 			, clickable                    : ".choose-files-trigger"
-			, maxFilesize                  : cfrequest.maxFileSize || 100
+			, maxFilesize                  : ( function( size ){
+				if ( size === undefined || size === null || String( size ).trim() === "" || isNaN( size ) ) { return 10; }
+				size = parseFloat( size );
+				return size === 0 ? Infinity : size;
+			} )( cfrequest.maxFileSize )
 			, maxFiles                     : cfrequest.maxFiles    || null
 			, acceptedFiles                : cfrequest.allowedExtensions || ''
 			, addedfile                    : fileAddedHandler

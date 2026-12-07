@@ -540,6 +540,30 @@ component extends="testbox.system.BaseSpec"{
 				expect( service.getFolderRestrictions( id=folderId ).maxFileSize ).toBe( 10 );
 			} );
 
+			it( "should treat a configured system default of zero as no limit", function(){
+				var service  = _getService( defaultMaxFileSize="0" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings" ).$callback( function(){ return {}; } );
+				service.$( "getFolder", QueryNew( "id,label", "varchar,varchar", [ [ folderId, "test" ] ] ) );
+				mockAssetDao.$( "dataExists", false );
+
+				expect( service.getDefaultMaxFileSize() ).toBe( 0 );
+				expect( service.getFolderRestrictions( id=folderId ).maxFileSize ).toBe( 0 );
+				expect( service.isAssetAllowedInFolder( type="pdf", size=500 * 1048576, folderId=folderId ) ).toBeTrue();
+			} );
+
+			it( "should still apply an ancestor folder limit when the system default is zero", function(){
+				var service  = _getService( defaultMaxFileSize="0" );
+				var folderId = CreateUUId();
+
+				service.$( "getCascadingFolderSettings", { max_filesize_in_mb=5 } );
+				service.$( "getFolder", QueryNew( "id,label", "varchar,varchar", [ [ folderId, "test" ] ] ) );
+				mockAssetDao.$( "dataExists", false );
+
+				expect( service.isAssetAllowedInFolder( type="pdf", size=6 * 1048576, folderId=folderId ) ).toBeFalse();
+			} );
+
 			it( "should use the max file size inherited from an ancestor folder over the system default", function(){
 				var service  = _getService( defaultMaxFileSize="25" );
 				var folderId = CreateUUId();
