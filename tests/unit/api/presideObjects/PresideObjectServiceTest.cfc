@@ -4824,6 +4824,43 @@
 		</cfscript>
 	</cffunction>
 
+	<cffunction name="test028_1_upsertData_shouldUpdateDateModified_whenUpdateColumnsArgumentIsPassed" returntype="void">
+		<cfscript>
+			var poService = _getService( objectDirectories=[ "/tests/resources/PresideObjectService/componentWithIndexes/" ] );
+			var result    = "";
+			var record    = "";
+			var oldDate   = "2020-01-01 00:00:00";
+
+			poService.dbSync();
+
+			poService.upsertData(
+				  objectName    = "an_object"
+				, data          = { field1=30, field2=40, field3=900, field4=1, label="date modified test", datecreated=oldDate, datemodified=oldDate }
+				, matchColumns  = [ "field1", "field2" ]
+				, useVersioning = false
+			);
+
+			result = poService.upsertData(
+				  objectName    = "an_object"
+				, data          = { field1=30, field2=40, field3=901 }
+				, matchColumns  = [ "field1", "field2" ]
+				, updateColumns = [ "field3" ]
+				, useVersioning = false
+			);
+
+			super.assertFalse( result.inserted );
+
+			record = poService.selectData(
+				  objectName = "an_object"
+				, filter     = { field1=30, field2=40 }
+				, returntype = "array"
+			);
+			super.assertEquals( 901, record[ 1 ].field3 );
+			super.assert( DateCompare( record[ 1 ].datemodified, oldDate ) == 1, "Expected datemodified to be updated even though it was not in updateColumns" );
+			super.assertEquals( 0, DateCompare( record[ 1 ].datecreated, oldDate ), "Expected datecreated to remain unchanged" );
+		</cfscript>
+	</cffunction>
+
 	<cffunction name="test105_selectData_shouldOrderRecordsByMysqlFieldListOfKnownIds" returntype="void">
 		<cfscript>
 			var poService = _getService( objectDirectories=[ "/tests/resources/PresideObjectService/componentsWithRelationship/" ] );
