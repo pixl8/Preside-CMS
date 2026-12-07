@@ -121,6 +121,7 @@ component output="false" singleton=true {
 		var rule  = "";
 		var conventionBasedMessageKey = "";
 		var poService = _getPresideObjectService();
+		var integerDbTypeLimits = _getIntegerDbTypeLimits( field.dbtype ?: "" );
 
 		if ( ( field.control ?: "" ) == "readonly" ) {
 			return [];
@@ -139,6 +140,8 @@ component output="false" singleton=true {
 			case "numeric":
 				if ( StructKeyExists( field, "format" ) and field.format eq "integer" ) {
 					ArrayAppend( rules, { fieldName=arguments.fieldName, validator="digits" } );
+				} else if ( !StructIsEmpty( integerDbTypeLimits ) ) {
+					ArrayAppend( rules, { fieldName=arguments.fieldName, validator="integer" } );
 				} else {
 					ArrayAppend( rules, { fieldName=arguments.fieldName, validator="number" } );
 				}
@@ -201,6 +204,10 @@ component output="false" singleton=true {
 			ArrayAppend( rules, { fieldName=arguments.fieldName, validator="min", params={ min = Val( field.minValue ) } } );
 		} else if ( StructKeyExists( field, "maxValue" ) ) {
 			ArrayAppend( rules, { fieldName=arguments.fieldName, validator="max", params={ max = Val( field.maxValue ) } } );
+		}
+
+		if ( field.type == "numeric" && !StructIsEmpty( integerDbTypeLimits ) && !( StructKeyExists( field, "minValue" ) && StructKeyExists( field, "maxValue" ) ) ) {
+			ArrayAppend( rules, { fieldName=arguments.fieldName, validator="range", params={ min = integerDbTypeLimits.min, max = integerDbTypeLimits.max } } );
 		}
 
 		// unique indexes
@@ -314,6 +321,39 @@ component output="false" singleton=true {
 					return f;
 				}
 			}
+		}
+
+		return {};
+	}
+
+	private struct function _getIntegerDbTypeLimits( required string dbType ) {
+		switch( ReReplace( LCase( Trim( arguments.dbType ) ), "\s+", " ", "all" ) ) {
+			case "tinyint":
+			case "tinyint signed":
+				return { min=-128, max=127 };
+			case "tinyint unsigned":
+				return { min=0, max=255 };
+			case "smallint":
+			case "smallint signed":
+				return { min=-32768, max=32767 };
+			case "smallint unsigned":
+				return { min=0, max=65535 };
+			case "mediumint":
+			case "mediumint signed":
+				return { min=-8388608, max=8388607 };
+			case "mediumint unsigned":
+				return { min=0, max=16777215 };
+			case "int":
+			case "int signed":
+			case "integer":
+				return { min=-2147483648, max=2147483647 };
+			case "int unsigned":
+				return { min=0, max=4294967295 };
+			case "bigint":
+			case "bigint signed":
+				return { min=-9223372036854775808, max=9223372036854775807 };
+			case "bigint unsigned":
+				return { min=0, max=18446744073709551615 };
 		}
 
 		return {};
