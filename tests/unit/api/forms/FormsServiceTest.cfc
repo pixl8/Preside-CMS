@@ -986,6 +986,7 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		mockFeatureService          = createEmptyMock( "preside.system.services.features.FeatureService" );
 		poService                   = _getPresideObjectService();
 		mockConfigService           = createEmptyMock( "preside.system.services.configuration.SystemConfigurationService" );
+		mockDynamicFormDao          = createStub();
 
 		mockSiteService.$( "getActiveSiteTemplate", arguments.activeSiteTemplate );
 		mockValidationRuleGenerator.$( "generateRulesFromPresideForm", [] );
@@ -996,6 +997,9 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 
 		mockConfigService.$( "saveSetting" );
 		mockConfigService.$( "getSetting", "" );
+		mockDynamicFormDao.$( "selectData", QueryNew( "id,form_name,form_name_hash,definition" ) );
+		mockDynamicFormDao.$( "insertData", "" );
+		mockDynamicFormDao.$( "updateData", 0 );
 
 		var service = createMock( object=new preside.system.services.forms.FormsService(
 			  presideObjectService = poService
@@ -1010,6 +1014,7 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			, configuredControls   = {}
 			, featureService       = mockFeatureService
 			, ignoreFileService    = _getMockIgnoreFileService()
+			, dynamicFormDao       = mockDynamicFormDao
 		) );
 
 		service.postInit();
