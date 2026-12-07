@@ -122,6 +122,17 @@ component validationProvider=true {
 		return ReFind( "^[0-9]+$", arguments.value );
 	}
 
+	public boolean function integer( required string value ) validatorMessage="cms:validation.integer.default" {
+		if ( not Len( Trim( arguments.value ) ) ) {
+			return true;
+		}
+		return ReFind( "^-?[0-9]+$", Replace( Trim( arguments.value ), ",", "", "all" ) ) > 0;
+	}
+
+	public string function integer_js() {
+		return "function( value, el ) { return this.optional( el ) || /^-?[0-9]+$/.test( $.trim( value ).replaceAll( ',', '' ) ); }";
+	}
+
 	public boolean function date( required string value, string format="YYYY-MM-DD"  ) validatorMessage="cms:validation.date.default" {
 		if ( not Len( Trim( arguments.value ) ) ) {
 			return true;
