@@ -6,9 +6,9 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase"{
 				var service    = _getService();
 				var complexArg = { test="this" };
 				var dvs        = [
-					  "<!--dv:test.viewlet( arg1=#ToBase64( 'true' )#, arg2=#ToBase64( '33e10' )#, arg3=#ToBase64( SerializeJson( complexArg ) )# )(private=true,prePostExempt=false)-->"
-					, "<!--dv:another.test.viewlet(arg3=#ToBase64( 'false' )#)(private=true,prePostExempt=true)-->"
-					, "<!--dv:nested.viewlet()(private=false,prePostExempt=false)-->"
+					  service.renderDelayedViewletTag( event="test.viewlet", args={ arg1=true, arg2="33e10", arg3=complexArg }, private=true, prePostExempt=false )
+					, service.renderDelayedViewletTag( event="another.test.viewlet", args={ arg3=false }, private=true, prePostExempt=true )
+					, service.renderDelayedViewletTag( event="nested.viewlet", args={}, private=false, prePostExempt=false )
 				];
 				var replacements = {
 					  "#dvs[1]#" = CreateUUId()
@@ -57,28 +57,120 @@ proident, sunt in Test #replacements[ dvs[3] ]#==RICHRENDERED==RICHRENDERED culp
 
 				expect( service.renderDelayedViewlets( content ) ).toBe( expected );
 			} );
+
+			it( "renders a tag it signed", function(){
+				var service = _getService();
+				var tag     = service.renderDelayedViewletTag(
+					  event         = "test.viewlet"
+					, args          = { label="hello" }
+					, private       = true
+					, prePostExempt = false
+				);
+
+				mockColdbox.$( "renderViewlet" ).$args(
+					  event         = "test.viewlet"
+					, args          = { label="hello" }
+					, private       = true
+					, prePostExempt = false
+					, delayed       = false
+				).$results( "rendered-viewlet" );
+				mockContentRenderer.$( "render" ).$args( renderer="richeditor", data="rendered-viewlet" ).$results( "rendered-viewlet==RICHRENDERED" );
+
+				expect( ReFind( "\(private=true,prePostExempt=false\)\(s=[A-Za-z0-9_-]+\)-->$", tag ) ).toBeGT( 0 );
+				expect( service.renderDelayedViewlets( "before" & tag & "after" ) ).toBe( "beforerendered-viewlet==RICHRENDEREDafter" );
+			} );
+
+			it( "removes a delayed viewlet comment that has no signature", function(){
+				var service = _getService();
+				var tag     = "<!--dv:admin.login.index()(private=true,prePostExempt=true)-->";
+
+				mockColdbox.$( "renderViewlet", "EXECUTED" );
+
+				expect( service.renderDelayedViewlets( "before" & tag & "after" ) ).toBe( "beforeafter" );
+			} );
+
+			it( "removes a delayed viewlet comment whose signature has been changed", function(){
+				var service   = _getService();
+				var tag       = service.renderDelayedViewletTag( event="test.viewlet", args={ label="hello" } );
+				var signature = ReReplace( tag, "^.*\(s=([A-Za-z0-9_-]*)\)-->$", "\1" );
+				var flipped   = ( Left( signature, 1 ) == "a" ? "b" : "a" ) & Mid( signature, 2 );
+				var tampered  = ReReplace( tag, "\(s=[A-Za-z0-9_-]*\)-->$", "(s=#flipped#)-->" );
+
+				mockColdbox.$( "renderViewlet", "EXECUTED" );
+
+				expect( service.renderDelayedViewlets( "before" & tampered & "after" ) ).toBe( "beforeafter" );
+			} );
+
+			it( "removes a delayed viewlet comment whose event has been changed", function(){
+				var service  = _getService();
+				var tag      = service.renderDelayedViewletTag( event="test.viewlet", args={ label="hello" } );
+				var tampered = Replace( tag, "<!--dv:test.viewlet(", "<!--dv:other.viewlet(" );
+
+				mockColdbox.$( "renderViewlet", "EXECUTED" );
+
+				expect( service.renderDelayedViewlets( "before" & tampered & "after" ) ).toBe( "beforeafter" );
+			} );
+
+			it( "removes a delayed viewlet comment whose arguments have been changed", function(){
+				var service  = _getService();
+				var tag      = service.renderDelayedViewletTag( event="test.viewlet", args={ label="hello" } );
+				var tampered = ReReplace( tag, "label=[A-Za-z0-9+/=]+", "label=QQ" );
+
+				mockColdbox.$( "renderViewlet", "EXECUTED" );
+
+				expect( service.renderDelayedViewlets( "before" & tampered & "after" ) ).toBe( "beforeafter" );
+			} );
+
+			it( "removes a delayed viewlet comment whose private flag has been changed", function(){
+				var service  = _getService();
+				var tag      = service.renderDelayedViewletTag( event="test.viewlet", args={ label="hello" }, private=true, prePostExempt=true );
+				var tampered = Replace( tag, "private=true", "private=false" );
+
+				mockColdbox.$( "renderViewlet", "EXECUTED" );
+
+				expect( service.renderDelayedViewlets( "before" & tampered & "after" ) ).toBe( "beforeafter" );
+			} );
+
+			it( "removes a delayed viewlet comment whose pre post exempt flag has been changed", function(){
+				var service  = _getService();
+				var tag      = service.renderDelayedViewletTag( event="test.viewlet", args={ label="hello" }, private=true, prePostExempt=true );
+				var tampered = Replace( tag, "prePostExempt=true", "prePostExempt=false" );
+
+				mockColdbox.$( "renderViewlet", "EXECUTED" );
+
+				expect( service.renderDelayedViewlets( "before" & tampered & "after" ) ).toBe( "beforeafter" );
+			} );
+
+			it( "does not render a tag signed with a different key", function(){
+				var service = _getService();
+				var tag     = service.renderDelayedViewletTag( event="test.viewlet", args={ label="hello" } );
+				var other   = _getService( { key=new preside.system.modules.cfsignatures.models.CfSignatures().generateKeys( "HS256" ), saveCount=0 } );
+
+				mockColdbox.$( "renderViewlet", "EXECUTED" );
+
+				expect( other.renderDelayedViewlets( "before" & tag & "after" ) ).toBe( "beforeafter" );
+			} );
 		} );
 
 		describe( "renderDelayedViewletTag()", function(){
-			it( "should return an html comment string with urlencoded and json serialized args", function(){
-				var service  = _getService();
-				var event    = "test.event.viewlet";
-				var args     = StructNew( 'linked' );
-				var expected = "";
+			it( "saves a signing key once and reuses the saved key", function(){
+				var state   = { key="", saveCount=0 };
+				var service = _getService( state );
+				var tag     = service.renderDelayedViewletTag( event="test.viewlet", args={} );
 
-				args.aBool       = true
-				args.aString     = "test"
-				args.aNumber     = 345
-				args.aComplexOne = { fubar=true, test={ stuff=CreateUUId() } }
+				expect( state.saveCount ).toBe( 1 );
+				expect( Len( state.key ) ).toBeGT( 0 );
 
-				expected = "<!--dv:#event#(aBool=#ToBase64( 'true' )#,aString=#ToBase64( 'test' )#,aNumber=#ToBase64( '345' )#,aComplexOne=#ToBase64( SerializeJson( args.aComplexOne ) )#)(private=true,prepostexempt=false)-->";
+				var again = service.renderDelayedViewletTag( event="test.viewlet", args={} );
 
-				expect( service.renderDelayedViewletTag(
-					  event         = event
-					, args          = args
-					, private       = true
-					, prepostExempt = false
-				) ).toBe( expected );
+				expect( state.saveCount ).toBe( 1 );
+				expect( again ).toBe( tag );
+
+				var second    = _getService( state );
+				var secondTag = second.renderDelayedViewletTag( event="test.viewlet", args={} );
+
+				expect( state.saveCount ).toBe( 1 );
+				expect( secondTag ).toBe( tag );
 			} );
 		} );
 
@@ -141,19 +233,32 @@ proident, sunt in Test #replacements[ dvs[3] ]#==RICHRENDERED==RICHRENDERED culp
 		} );
 	}
 
-	private function _getService(){
+	private any function _getService( struct keyState ) {
+		var state = arguments.keyState ?: { key="", saveCount=0 };
+
 		variables.mockColdbox         = CreateStub();
 		variables.mockContentRenderer = CreateEmptyMock( "preside.system.services.rendering.ContentRendererService" );
 
 		var service = CreateMock( object=new preside.system.services.rendering.DelayedViewletRendererService(
-			  defaultHandlerAction = "index"
-			, contentRendererService = mockContentRenderer
+			  defaultHandlerAction         = "index"
+			, contentRendererService       = mockContentRenderer
 			, dynamicFindAndReplaceService = new preside.system.services.rendering.DynamicFindAndReplaceService()
 		) );
+		var systemConfiguration = CreateStub();
 
+		systemConfiguration.$( "saveSetting" ).$callback( function(){
+			state.saveCount++;
+			state.key = arguments.value ?: ( arguments[ 3 ] ?: "" );
+			return "";
+		} );
 		service.$( "$getColdbox", mockColdbox );
 		service.$( "$isFeatureEnabled", true );
 		service.$( "$announceInterception" );
+		service.$( "$getPresideSetting" ).$callback( function(){
+			return state.key;
+		} );
+		service.$( "$getSystemConfigurationService", systemConfiguration );
+		service.$property( propertyName="cfsignatures", mock=new preside.system.modules.cfsignatures.models.CfSignatures() );
 
 		return service;
 	}

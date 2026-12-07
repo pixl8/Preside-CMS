@@ -8,6 +8,10 @@
  */
 component {
 
+	property name="cfsignatures" inject="cfsignatures@cfsignatures";
+
+	variables.signingAlgorithm = "HS256";
+
 // CONSTRUCTOR
 	/**
 	 * @defaultHandlerAction.inject         coldbox:fwsetting:eventAction
@@ -36,19 +40,47 @@ component {
 			return arguments.content;
 		}
 
-		var encodedArgsRegex = "[a-zA-Z0-9%=,_\$\s\+\/]*"
-		var dvPattern        = "<!--dv:(.*?)\((#encodedArgsRegex#)\)\(private=(true|false),prePostExempt=(true|false)\)-->";
+		var eventNameRegex   = "[a-zA-Z0-9_.]+";
+		var encodedArgsRegex = "[a-zA-Z0-9%=,_\$\s\+\/]*";
+		var signatureRegex   = "[A-Za-z0-9_-]+";
+		var dvPattern        = "<!--dv:(#eventNameRegex#)\((#encodedArgsRegex#)\)\(private=(true|false),prePostExempt=(true|false)\)(?:\(s=(#signatureRegex#)\))?-->";
 		var cb               = $getColdbox();
 		var rendererSvc      = _getContentRendererService();
+		var signatures       = cfsignatures;
+		var signingKey       = _getSigningKey();
+		var algorithm        = variables.signingAlgorithm;
 		var interceptData    = {};
 
 		interceptData.renderedContent =_getDynamicFindAndReplaceService().dynamicFindAndReplace( source=arguments.content, regexPattern=dvPattern, recurse=true, processor=function( captureGroups ){
+			var eventName      = arguments.captureGroups[ 2 ] ?: "";
+			var encodedArgs    = arguments.captureGroups[ 3 ] ?: "";
+			var isPrivate      = arguments.captureGroups[ 4 ] ?: "";
+			var prePostExempt  = arguments.captureGroups[ 5 ] ?: "";
+			var signature      = arguments.captureGroups[ 6 ] ?: "";
+			var payload        = _delayedViewletPayload( eventName, encodedArgs, isPrivate, prePostExempt );
+			var signatureValid = false;
+
+			try {
+				signatureValid = signatures.verify(
+					  signature    = signature
+					, verifyingKey = signingKey
+					, payload      = payload
+					, algorithm    = algorithm
+				);
+			} catch( any e ) {
+				signatureValid = false;
+			}
+
+			if ( !signatureValid ) {
+				return "";
+			}
+
 			var renderedViewlet = cb.renderViewlet(
-				  event         = ( arguments.captureGroups[ 2 ] ?: "" )
-				, args          = _parseArgs( Trim( arguments.captureGroups[ 3 ] ?: "" ) )
+				  event         = eventName
+				, args          = _parseArgs( Trim( encodedArgs ) )
 				, delayed       = false
-				, private       = IsBoolean( arguments.captureGroups[ 4 ] ?: "" ) && arguments.captureGroups[ 4 ]
-				, prePostExempt = IsBoolean( arguments.captureGroups[ 5 ] ?: "" ) && arguments.captureGroups[ 5 ]
+				, private       = IsBoolean( isPrivate ) && isPrivate
+				, prePostExempt = IsBoolean( prePostExempt ) && prePostExempt
 			);
 
 			if ( !IsNull( local.renderedViewlet ) && IsSimpleValue( renderedViewlet ) ) {
@@ -85,19 +117,17 @@ component {
 		,          boolean private       = true
 		,          boolean prePostExempt = true
 	) {
-		var tag = "<!--dv:#arguments.event#(";
-		var delim = "";
+		var encodedArgs   = _encodeArgs( arguments.args );
+		var isPrivate     = arguments.private ? "true" : "false";
+		var prePostExempt = arguments.prePostExempt ? "true" : "false";
+		var payload       = _delayedViewletPayload( arguments.event, encodedArgs, isPrivate, prePostExempt );
+		var signature     = cfsignatures.sign(
+			  payload    = payload
+			, signingKey = _getSigningKey()
+			, algorithm  = variables.signingAlgorithm
+		);
 
-		for( var key in arguments.args ) {
-			var value = IsSimpleValue( arguments.args[ key ] ) ? arguments.args[ key ] :  SerializeJson( arguments.args[ key ] );
-
-			tag &= delim & key & "=" & ToBase64( ToString( value ) );
-			delim = ",";
-		}
-
-		tag &= ")(private=#arguments.private#,prePostExempt=#arguments.prePostExempt#)-->";
-
-		return tag;
+		return "<!--dv:#payload#(s=#signature#)-->";
 	}
 
 	/**
@@ -166,6 +196,59 @@ component {
 	}
 
 // PRIVATE HELPERS
+	private string function _delayedViewletPayload(
+		  required string eventName
+		, required string encodedArgs
+		, required string isPrivate
+		, required string prePostExempt
+	) {
+		return arguments.eventName & "(" & arguments.encodedArgs & ")(private=" & arguments.isPrivate & ",prePostExempt=" & arguments.prePostExempt & ")";
+	}
+
+	private string function _encodeArgs( required struct args ) {
+		var encoded = "";
+		var delim   = "";
+
+		for( var key in arguments.args ) {
+			var value = IsSimpleValue( arguments.args[ key ] ) ? arguments.args[ key ] : SerializeJson( arguments.args[ key ] );
+
+			encoded &= delim & key & "=" & ToBase64( ToString( value ) );
+			delim = ",";
+		}
+
+		return encoded;
+	}
+
+	private string function _getSigningKey() {
+		if ( Len( Trim( variables._signingKey ?: "" ) ) ) {
+			return variables._signingKey;
+		}
+
+		var key        = $getPresideSetting( "system", "delayed_viewlet_signing_key" );
+		var keyIsValid = false;
+
+		if ( Len( Trim( key ) ) ) {
+			try {
+				keyIsValid = cfsignatures.validateSigningKey( key=key, algorithm=variables.signingAlgorithm );
+			} catch( any e ) {
+				keyIsValid = false;
+			}
+		}
+
+		if ( !keyIsValid ) {
+			key = cfsignatures.generateKeys( variables.signingAlgorithm );
+			$getSystemConfigurationService().saveSetting(
+				  category = "system"
+				, setting  = "delayed_viewlet_signing_key"
+				, value    = key
+			);
+		}
+
+		variables._signingKey = key;
+
+		return key;
+	}
+
 	private struct function _parseArgs( required string args ) {
 		var parsed       = {};
 		var keyValues    = ListToArray( args, "," );
