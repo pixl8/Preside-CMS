@@ -241,6 +241,51 @@ component output="false" extends="tests.resources.HelperObjects.PresideTestCase"
 		super.assertFalse( _getValidators().queryString( fieldName="qs", value="=false" ) );
 	}
 
+	function test58_integer_shouldReturnTrue_whenSuppliedValueIsBlank(){
+		super.assert( _getValidators().integer( value="" ) );
+		super.assert( _getValidators().integer( value="   " ) );
+	}
+
+	function test59_integer_shouldReturnTrue_whenSuppliedValueIsAWholeNumber(){
+		super.assert( _getValidators().integer( value="0" ) );
+		super.assert( _getValidators().integer( value="50000" ) );
+		super.assert( _getValidators().integer( value=" 42 " ) );
+		super.assert( _getValidators().integer( value="10000000000" ) );
+	}
+
+	function test60_integer_shouldReturnTrue_whenSuppliedValueIsANegativeWholeNumber(){
+		super.assert( _getValidators().integer( value="-1" ) );
+		super.assert( _getValidators().integer( value="-2147483648" ) );
+	}
+
+	function test61_integer_shouldReturnTrue_whenSuppliedValueIsAWholeNumberWithThousandSeparators(){
+		super.assert( _getValidators().integer( value="1,000" ) );
+		super.assert( _getValidators().integer( value="-1,000,000" ) );
+	}
+
+	function test62_integer_shouldReturnFalse_whenSuppliedValueHasADecimalPart(){
+		super.assertFalse( _getValidators().integer( value="0.9999" ) );
+		super.assertFalse( _getValidators().integer( value="1.0" ) );
+		super.assertFalse( _getValidators().integer( value="-3.5" ) );
+		super.assertFalse( _getValidators().integer( value=".5" ) );
+	}
+
+	function test63_integer_shouldReturnFalse_whenSuppliedValueIsNotAPlainWholeNumber(){
+		super.assertFalse( _getValidators().integer( value="abc" ) );
+		super.assertFalse( _getValidators().integer( value="12abc" ) );
+		super.assertFalse( _getValidators().integer( value="1e3" ) );
+		super.assertFalse( _getValidators().integer( value="-" ) );
+		super.assertFalse( _getValidators().integer( value="--1" ) );
+	}
+
+	function test64_integer_js_shouldReturnAJsFunctionThatAllowsNegativesAndRejectsDecimals(){
+		var js = _getValidators().integer_js();
+
+		super.assert( Len( Trim( js ) ) );
+		super.assert( Find( "/^-?[0-9]+$/", js ) );
+		super.assert( Find( "this.optional( el )", js ) );
+	}
+
 
 // PRIVATE HELPERS
 	private function _getValidators() ouptut=false {
