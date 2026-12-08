@@ -4,7 +4,7 @@
  * @versioned                   false
  * @labelfield                  recipient
  * @datamanagerDefaultSortOrder datecreated desc
- * @dataExportFields            email_template,recipient,activity_type,activity_date,activity_link,activity_link_title,activity_link_body,activity_code,activity_reason
+ * @dataExportFields            email_template,recipient,subject,datecreated,sent,delivered,failed,opened,open_count,click_count
  * @datamanagerEnabled          true
  * @datamanagerSearchFields     email_template,recipient,subject
  * @feature                     emailCenter
@@ -52,15 +52,15 @@ component extends="preside.system.base.SystemPresideObject" {
 
 	property name="activities" relationship="one-to-many" relatedto="email_template_send_log_activity" relationshipkey="message";
 
-	property name="activity_type"       autofilter=false formula="${prefix}activities.activity_type";
-	property name="activity_ip"         autofilter=false formula="${prefix}activities.user_ip";
-	property name="activity_user_agent" autofilter=false formula="${prefix}activities.user_agent";
-	property name="activity_link"       autofilter=false formula="${prefix}activities.link";
-	property name="activity_link_title" autofilter=false formula="${prefix}activities.link_title";
-	property name="activity_link_body"  autofilter=false formula="${prefix}activities.link_body";
-	property name="activity_code"       autofilter=false formula="${prefix}activities.code";
-	property name="activity_reason"     autofilter=false formula="${prefix}activities.reason";
-	property name="activity_date"       autofilter=false formula="${prefix}activities.datecreated" type="date" dbtype="datetime";
+	property name="activity_type"       autofilter=false formula="${prefix}activities.activity_type"       excludeDataExport=true;
+	property name="activity_ip"         autofilter=false formula="${prefix}activities.user_ip"             excludeDataExport=true;
+	property name="activity_user_agent" autofilter=false formula="${prefix}activities.user_agent"          excludeDataExport=true;
+	property name="activity_link"       autofilter=false formula="${prefix}activities.link"                excludeDataExport=true;
+	property name="activity_link_title" autofilter=false formula="${prefix}activities.link_title"          excludeDataExport=true;
+	property name="activity_link_body"  autofilter=false formula="${prefix}activities.link_body"           excludeDataExport=true;
+	property name="activity_code"       autofilter=false formula="${prefix}activities.code"                excludeDataExport=true;
+	property name="activity_reason"     autofilter=false formula="${prefix}activities.reason"              excludeDataExport=true;
+	property name="activity_date"       autofilter=false formula="${prefix}activities.datecreated" type="date" dbtype="datetime" excludeDataExport=true;
 
 	property name="content_html" formula="${prefix}content.html_body";
 	property name="content_text" formula="${prefix}content.text_body";
