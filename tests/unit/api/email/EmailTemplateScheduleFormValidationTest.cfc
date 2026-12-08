@@ -31,8 +31,6 @@ component extends="resources.HelperObjects.PresideBddTestCase" {
 			it( "should not apply a minimum value rule to the repeat measure in the general send options form so that a template holding a zero measure can still be switched to manual or fixed date", function(){
 				var rules = _getRulesForForm( "configure.send.methods.xml" );
 
-				FileWrite( "/tmp/schedule-rules.json", SerializeJson( rules ) );
-
 				expect( _findRule( rules, "schedule_measure", "min" ) ).toBeEmpty();
 				expect( _findRule( rules, "schedule_measure", "range" ) ).toBeEmpty();
 			} );
