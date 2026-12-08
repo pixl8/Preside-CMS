@@ -280,7 +280,7 @@
 
 	<cffunction name="test28_loginSecurityStateKey_shouldBeCaseInsensitive" returntype="void">
 		<cfscript>
-			loginService.$makePublic( "_loginSecurityStateKey" );
+			makePublic( loginService, "_loginSecurityStateKey" );
 
 			super.assertEquals(
 				  loginService._loginSecurityStateKey( "Admin" )
@@ -291,7 +291,7 @@
 
 	<cffunction name="test29_accountLockoutStateKey_shouldPreferUserId" returntype="void">
 		<cfscript>
-			loginService.$makePublic( "_accountLockoutStateKey" );
+			makePublic( loginService, "_accountLockoutStateKey" );
 
 			super.assertEquals(
 				  loginService._accountLockoutStateKey( loginId="alice", userId="USER-1" )
