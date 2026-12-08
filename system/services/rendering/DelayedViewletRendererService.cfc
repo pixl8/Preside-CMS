@@ -40,7 +40,7 @@ component {
 			return arguments.content;
 		}
 
-		var eventNameRegex   = "[a-zA-Z0-9_.]+";
+		var eventNameRegex   = "[a-zA-Z0-9_.-]+";
 		var encodedArgsRegex = "[a-zA-Z0-9%=,_\$\s\+\/]*";
 		var signatureRegex   = "[A-Za-z0-9_-]+";
 		var dvPattern        = "<!--dv:(#eventNameRegex#)\((#encodedArgsRegex#)\)\(private=(true|false),prePostExempt=(true|false)\)(?:\(s=(#signatureRegex#)\))?-->";
