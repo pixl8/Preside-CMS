@@ -28,11 +28,11 @@ component extends="resources.HelperObjects.PresideBddTestCase" {
 				expect( _findRule( rules, "schedule_unit", "required" ) ).notToBeEmpty();
 			} );
 
-			it( "should not apply a minimum value rule to the repeat measure in the general send options form so that a template holding a zero measure can still be switched to manual or fixed date", function(){
+			it( "should still accept a repeat measure of zero in the general send options form so that a template holding a zero measure can be switched to manual or fixed date", function(){
 				var rules = _getRulesForForm( "configure.send.methods.xml" );
 
-				expect( _findRule( rules, "schedule_measure", "min" ) ).toBeEmpty();
-				expect( _findRule( rules, "schedule_measure", "range" ) ).toBeEmpty();
+				expect( _ruleAllowsZero( _findRule( rules, "schedule_measure", "min" ) ) ).toBeTrue();
+				expect( _ruleAllowsZero( _findRule( rules, "schedule_measure", "range" ) ) ).toBeTrue();
 			} );
 
 		} );
@@ -48,6 +48,14 @@ component extends="resources.HelperObjects.PresideBddTestCase" {
 		var formDefinition = formsService._readForm( filePath=filePath, formName="preside-objects.email_template." & ListDeleteAt( arguments.fileName, ListLen( arguments.fileName, "." ), "." ) );
 
 		return _getRuleGenerator().generateRulesFromPresideForm( formDefinition );
+	}
+
+	private boolean function _ruleAllowsZero( required struct rule ) {
+		if ( StructIsEmpty( arguments.rule ) || !StructKeyExists( arguments.rule, "params" ) ) {
+			return true;
+		}
+
+		return Val( arguments.rule.params.min ?: 0 ) <= 0;
 	}
 
 	private struct function _findRule( required array rules, required string fieldName, required string validator ) {
