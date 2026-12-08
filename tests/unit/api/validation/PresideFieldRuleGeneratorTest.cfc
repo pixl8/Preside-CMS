@@ -209,4 +209,112 @@ component output="false" extends="tests.resources.HelperObjects.PresideTestCase"
 
 		super.assertEquals( expected, rules );
 	}
+
+	function test19_getRulesForField_shouldReturnIntegerAndDbTypeRangeValidators_whenFieldIsNumericWithIntDbType(){
+		var expected  = [
+			  { fieldName="numeric_field", validator="integer", message="preside-objects.test:validation.numeric_field.integer.message" }
+			, { fieldName="numeric_field", validator="range", params={ min=-2147483648, max=2147483647 }, message="preside-objects.test:validation.numeric_field.range.message" }
+		];
+		var rules     = generator.getRulesForField( objectName="test", fieldName="numeric_field", fieldAttributes={
+			  type   = "numeric"
+			, dbtype = "int"
+		} );
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test20_getRulesForField_shouldReturnDigitsAndDbTypeRangeValidators_whenFieldIsNumericWithIntDbType_andFormatEqualToInteger(){
+		var expected  = [
+			  { fieldName="numeric_field", validator="digits", message="preside-objects.test:validation.numeric_field.digits.message" }
+			, { fieldName="numeric_field", validator="range", params={ min=-2147483648, max=2147483647 }, message="preside-objects.test:validation.numeric_field.range.message" }
+		];
+		var rules     = generator.getRulesForField( objectName="test", fieldName="numeric_field", fieldAttributes={
+			  type   = "numeric"
+			, dbtype = "int"
+			, format = "integer"
+		} );
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test21_getRulesForField_shouldNotAddDbTypeRange_whenIntDbTypeFieldHasBothMinValueAndMaxValue(){
+		var expected  = [
+			  { fieldName="numeric_field", validator="integer", message="preside-objects.test:validation.numeric_field.integer.message" }
+			, { fieldName="numeric_field", validator="range", params={ min=1, max=100 }, message="preside-objects.test:validation.numeric_field.range.message" }
+		];
+		var rules     = generator.getRulesForField( objectName="test", fieldName="numeric_field", fieldAttributes={
+			  type     = "numeric"
+			, dbtype   = "int"
+			, minValue = "1"
+			, maxValue = "100"
+		} );
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test22_getRulesForField_shouldKeepMinValueAndAddDbTypeRange_whenIntDbTypeFieldHasOnlyMinValue(){
+		var expected  = [
+			  { fieldName="numeric_field", validator="integer", message="preside-objects.test:validation.numeric_field.integer.message" }
+			, { fieldName="numeric_field", validator="min", params={ min=0 }, message="preside-objects.test:validation.numeric_field.min.message" }
+			, { fieldName="numeric_field", validator="range", params={ min=-2147483648, max=2147483647 }, message="preside-objects.test:validation.numeric_field.range.message" }
+		];
+		var rules     = generator.getRulesForField( objectName="test", fieldName="numeric_field", fieldAttributes={
+			  type     = "numeric"
+			, dbtype   = "int"
+			, minValue = "0"
+		} );
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test23_getRulesForField_shouldReturnOnlyNumberValidator_whenNumericFieldHasNonIntegerDbType(){
+		var expected  = [{ fieldName="numeric_field", validator="number", message="preside-objects.test:validation.numeric_field.number.message" }];
+
+		for( var dbtype in [ "decimal", "float", "double", "" ] ) {
+			var rules = generator.getRulesForField( objectName="test", fieldName="numeric_field", fieldAttributes={
+				  type   = "numeric"
+				, dbtype = dbtype
+			} );
+
+			super.assertEquals( expected, rules, "Unexpected rules for dbtype [#dbtype#]" );
+		}
+	}
+
+	function test24_getRulesForField_shouldUseTheDbTypeSpecificRange_forEachIntegerDbType(){
+		var limits = {
+			  "tinyint"            = { min=-128                , max=127                  }
+			, "tinyint unsigned"   = { min=0                   , max=255                  }
+			, "smallint"           = { min=-32768              , max=32767                }
+			, "smallint unsigned"  = { min=0                   , max=65535                }
+			, "mediumint"          = { min=-8388608            , max=8388607              }
+			, "mediumint unsigned" = { min=0                   , max=16777215             }
+			, "INT"                = { min=-2147483648         , max=2147483647           }
+			, "integer"            = { min=-2147483648         , max=2147483647           }
+			, "int  unsigned"      = { min=0                   , max=4294967295           }
+			, "bigint"             = { min=-9223372036854775808, max=9223372036854775807  }
+			, "bigint unsigned"    = { min=0                   , max=18446744073709551615 }
+		};
+
+		for( var dbtype in limits ) {
+			var rules = generator.getRulesForField( objectName="test", fieldName="numeric_field", fieldAttributes={
+				  type   = "numeric"
+				, dbtype = dbtype
+			} );
+
+			super.assertEquals( 2, ArrayLen( rules ), "Unexpected rule count for dbtype [#dbtype#]" );
+			super.assertEquals( "integer", rules[ 1 ].validator, "Unexpected type validator for dbtype [#dbtype#]" );
+			super.assertEquals( "range", rules[ 2 ].validator, "Unexpected range validator for dbtype [#dbtype#]" );
+			super.assertEquals( limits[ dbtype ].min, rules[ 2 ].params.min, "Unexpected min for dbtype [#dbtype#]" );
+			super.assertEquals( limits[ dbtype ].max, rules[ 2 ].params.max, "Unexpected max for dbtype [#dbtype#]" );
+		}
+	}
+
+	function test25_getRulesForField_shouldNotAddIntegerOrRangeValidators_whenNonNumericFieldHasIntDbType(){
+		var rules = generator.getRulesForField( objectName="test", fieldName="some_field", fieldAttributes={
+			  type   = "string"
+			, dbtype = "int"
+		} );
+
+		super.assertEquals( [], rules );
+	}
 }
