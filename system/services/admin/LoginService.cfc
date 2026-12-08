@@ -75,7 +75,7 @@ component displayName="Admin login service" {
 		var usr       = _getUserByLoginId( arguments.loginId );
 		var success   = false;
 
-		if ( isLoginLockedOut( loginId=arguments.loginId, ipAddress=ipAddress ) ) {
+		if ( isLoginLockedOut( loginId=arguments.loginId, ipAddress=ipAddress, userId=usr.recordCount ? usr.id : "" ) ) {
 			_runDummyPasswordCheck();
 			return false;
 		}
@@ -115,7 +115,7 @@ component displayName="Admin login service" {
 		success = arguments.skipPasswordCheck || _getBCryptService().checkPw( arguments.password, usr.password ?: "" );
 
 		if ( success ) {
-			_clearLoginLockout( loginId=arguments.loginId, ipAddress=ipAddress );
+			_clearLoginLockout( loginId=arguments.loginId, ipAddress=ipAddress, userId=usr.id );
 			_persistUserSession( usr );
 
 			if ( arguments.recordLogin ) {
@@ -321,30 +321,29 @@ component displayName="Admin login service" {
 		var userRecord = _getUserByLoginId( arguments.loginId );
 		var sent       = false;
 
+		_runDummyPasswordCheck();
+
 		if ( userRecord.recordCount && isPasswordLoginAllowedForUser( userRecord=userRecord ) ) {
 			try {
-				var tokenInfo = createLoginResetToken( userRecord.id );
+				var tokenInfo  = createLoginResetToken( userRecord.id );
+				var resetToken = "#tokenInfo.resetToken#-#tokenInfo.resetKey#";
 
-				_getEmailService().send(
-					  template    = "resetCMSPassword"
-					, recipientId = userRecord.id
-					, args        = { resetToken = "#tokenInfo.resetToken#-#tokenInfo.resetKey#" }
-				);
+				_queueOrSendResetCmsPasswordEmail( userId=userRecord.id, resetToken=resetToken );
 
 				$audit(
-					  userId   = userRecord.id
-					, source   = "login"
-					, action   = "password_reset_instructions_sent"
-					, type     = "user"
+					  userId = userRecord.id
+					, source = "login"
+					, action = "password_reset_instructions_sent"
+					, type   = "user"
 				);
 
 				sent = true;
 			} catch ( any e ) {
 				$raiseError( e );
-				_runDummyPasswordCheck();
+				_runDummyPasswordHashForTiming();
 			}
 		} else {
-			_runDummyPasswordCheck();
+			_runDummyPasswordHashForTiming();
 
 			if ( userRecord.recordCount ) {
 				$audit(
@@ -365,6 +364,24 @@ component displayName="Admin login service" {
 		}
 
 		return sent;
+	}
+
+	/**
+	 * Sends a previously prepared admin password reset email.
+	 * Used by the background task queued from sendPasswordResetInstructions().
+	 *
+	 * @autodoc
+	 */
+	public void function sendResetCmsPasswordEmail( required string userId, required string resetToken ) {
+		if ( !Len( Trim( arguments.userId ) ) || !Len( Trim( arguments.resetToken ) ) ) {
+			return;
+		}
+
+		_getEmailService().send(
+			  template    = "resetCMSPassword"
+			, recipientId = arguments.userId
+			, args        = { resetToken=arguments.resetToken }
+		);
 	}
 
 	public boolean function isPasswordResetRateLimited( string ipAddress=_getClientIp() ) {
@@ -431,7 +448,7 @@ component displayName="Admin login service" {
 
 		if ( attemptCount >= maxAttempts ) {
 			$audit(
-				  userId = getSystemUserId()
+				  userId = ""
 				, source = "login"
 				, action = "password_reset_rate_limited"
 				, type   = "user"
@@ -445,15 +462,29 @@ component displayName="Admin login service" {
 		}
 	}
 
-	public boolean function isLoginLockedOut( string loginId="", string ipAddress=_getClientIp() ) {
+	public boolean function isLoginLockedOut(
+		  string loginId   = ""
+		, string ipAddress = _getClientIp()
+		, string userId    = ""
+	) {
 		var maxAttempts = Val( $getPresideSetting( "admin-login-security", "login_max_attempts", 0 ) );
 
 		if ( maxAttempts <= 0 ) {
 			return false;
 		}
 
-		if ( $helpers.isTrue( $getPresideSetting( "admin-login-security", "login_lockout_by_account", true ) ) && Len( Trim( arguments.loginId ) ) ) {
-			if ( _isLoginSecurityStateLocked( stateType="login_user", stateKey=_loginSecurityStateKey( arguments.loginId ) ) ) {
+		if ( $helpers.isTrue( $getPresideSetting( "admin-login-security", "login_lockout_by_account", true ) ) && ( Len( Trim( arguments.loginId ) ) || Len( Trim( arguments.userId ) ) ) ) {
+			if ( !Len( Trim( arguments.userId ) ) && Len( Trim( arguments.loginId ) ) ) {
+				var usr = _getUserByLoginId( arguments.loginId );
+				if ( usr.recordCount ) {
+					arguments.userId = usr.id;
+				}
+			}
+
+			if ( _isLoginSecurityStateLocked(
+				  stateType = "login_user"
+				, stateKey  = _accountLockoutStateKey( loginId=arguments.loginId, userId=arguments.userId )
+			) ) {
 				return true;
 			}
 		}
@@ -467,7 +498,7 @@ component displayName="Admin login service" {
 		return false;
 	}
 
-	public void function clearLoginLockout( string loginId="", string ipAddress="" ) {
+	public void function clearLoginLockout( string loginId="", string ipAddress="", string userId="" ) {
 		_clearLoginLockout( argumentCollection=arguments );
 	}
 
@@ -483,17 +514,26 @@ component displayName="Admin login service" {
 	 */
 	public boolean function isPasswordLoginAllowedForUser( required any userRecord ) {
 		var allowed = true;
+		var userId  = "";
 
 		if ( IsQuery( arguments.userRecord ) ) {
 			if ( !arguments.userRecord.recordCount ) {
 				return false;
 			}
+			userId = arguments.userRecord.id ?: "";
 			if ( StructKeyExists( arguments.userRecord, "allow_password_login" ) ) {
 				allowed = arguments.userRecord.allow_password_login;
 			}
 		} else if ( IsStruct( arguments.userRecord ) ) {
+			userId = arguments.userRecord.id ?: "";
 			if ( StructKeyExists( arguments.userRecord, "allow_password_login" ) ) {
 				allowed = arguments.userRecord.allow_password_login;
+			}
+		}
+
+		if ( isRestrictPasswordLoginToSystemUserEnabled() ) {
+			if ( !Len( Trim( userId ) ) || userId != getSystemUserId() ) {
+				return false;
 			}
 		}
 
@@ -1222,12 +1262,30 @@ component displayName="Admin login service" {
 		_getBCryptService().checkPw( "preside-admin-login-timing", _getDummyPasswordHash() );
 	}
 
+	private void function _runDummyPasswordHashForTiming() {
+		_getBCryptService().hashPw( "preside-admin-reset-timing" );
+	}
+
 	private string function _getDummyPasswordHash() {
 		if ( !Len( Trim( variables._dummyPasswordHash ?: "" ) ) ) {
 			variables._dummyPasswordHash = _getBCryptService().hashPw( "preside-admin-login-timing" );
 		}
 
 		return variables._dummyPasswordHash;
+	}
+
+	private void function _queueOrSendResetCmsPasswordEmail( required string userId, required string resetToken ) {
+		try {
+			$createTask(
+				  event             = "adminLoginSecurityTasks.sendQueuedResetCmsPassword"
+				, args              = { userId=arguments.userId, resetToken=arguments.resetToken }
+				, runNow            = true
+				, discardOnComplete = true
+			);
+		} catch ( any e ) {
+			$raiseError( e );
+			sendResetCmsPasswordEmail( userId=arguments.userId, resetToken=arguments.resetToken );
+		}
 	}
 
 	private void function _recordFailedLoginAttempt(
@@ -1243,10 +1301,10 @@ component displayName="Admin login service" {
 
 		var lockoutMinutes = Val( $getPresideSetting( "admin-login-security", "login_lockout_minutes", 15 ) );
 
-		if ( $helpers.isTrue( $getPresideSetting( "admin-login-security", "login_lockout_by_account", true ) ) && Len( Trim( arguments.loginId ) ) ) {
+		if ( $helpers.isTrue( $getPresideSetting( "admin-login-security", "login_lockout_by_account", true ) ) && ( Len( Trim( arguments.loginId ) ) || Len( Trim( arguments.userId ) ) ) ) {
 			_incrementAndMaybeLock(
 				  stateType      = "login_user"
-				, stateKey       = _loginSecurityStateKey( arguments.loginId )
+				, stateKey       = _accountLockoutStateKey( loginId=arguments.loginId, userId=arguments.userId )
 				, maxAttempts    = maxAttempts
 				, lockoutMinutes = lockoutMinutes
 				, userId         = arguments.userId
@@ -1302,7 +1360,7 @@ component displayName="Admin login service" {
 
 		if ( isLocked && attemptCount == arguments.maxAttempts ) {
 			$audit(
-				  userId = Len( Trim( arguments.userId ) ) ? arguments.userId : getSystemUserId()
+				  userId = arguments.userId
 				, source = "login"
 				, action = "login_lockout"
 				, type   = "user"
@@ -1373,13 +1431,28 @@ component displayName="Admin login service" {
 		}
 	}
 
-	private void function _clearLoginLockout( string loginId="", string ipAddress="" ) {
+	private void function _clearLoginLockout( string loginId="", string ipAddress="", string userId="" ) {
+		if ( !Len( Trim( arguments.userId ) ) && Len( Trim( arguments.loginId ) ) ) {
+			var usr = _getUserByLoginId( arguments.loginId );
+			if ( usr.recordCount ) {
+				arguments.userId = usr.id;
+			}
+		}
+
+		if ( Len( Trim( arguments.userId ) ) ) {
+			_deleteLoginSecurityState(
+				  stateType = "login_user"
+				, stateKey  = _accountLockoutStateKey( userId=arguments.userId )
+			);
+		}
+
 		if ( Len( Trim( arguments.loginId ) ) ) {
 			_deleteLoginSecurityState(
 				  stateType = "login_user"
 				, stateKey  = _loginSecurityStateKey( arguments.loginId )
 			);
 		}
+
 		if ( Len( Trim( arguments.ipAddress ) ) ) {
 			_deleteLoginSecurityState(
 				  stateType = "login_ip"
@@ -1451,8 +1524,16 @@ component displayName="Admin login service" {
 		);
 	}
 
+	private string function _accountLockoutStateKey( string loginId="", string userId="" ) {
+		if ( Len( Trim( arguments.userId ) ) ) {
+			return _loginSecurityStateKey( "uid:" & arguments.userId );
+		}
+
+		return _loginSecurityStateKey( arguments.loginId );
+	}
+
 	private string function _loginSecurityStateKey( required string value ) {
-		return LCase( Hash( Trim( arguments.value ) ) );
+		return LCase( Hash( LCase( Trim( arguments.value ) ) ) );
 	}
 
 	private string function _getClientIp() {

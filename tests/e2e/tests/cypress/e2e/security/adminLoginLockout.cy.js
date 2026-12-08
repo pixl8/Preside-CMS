@@ -79,4 +79,31 @@ describe( "Admin login lockout", () => {
 			expect( response.status ).to.be.oneOf( [ 200, 302 ] );
 		} );
 	} );
+
+	it( "CP-135: account lockout is shared across case and email variants", () => {
+		const stamp   = Date.now();
+		const loginId = `cp135lock${stamp}`;
+		const email   = `${loginId}@example.com`;
+		const knownAs = `CP135 Lock ${stamp}`;
+
+		cy.ensureAdminLoggedInForSettings();
+		cy.createAdminQaUserViaUi( {
+			  loginId
+			, email
+			, knownAs
+			, allowPasswordLogin : true
+		} );
+		cy.request( "/admin/login/logout/" );
+
+		cy.postAdminLoginAttempt( { loginId: loginId, password: "bad-1" } );
+		cy.postAdminLoginAttempt( { loginId: loginId.toUpperCase(), password: "bad-2" } );
+		cy.postAdminLoginAttempt( {
+			  loginId        : email
+			, password       : "bad-3"
+			, followRedirect : true
+		} ).then( ( response ) => {
+			const body = typeof response.body === "string" ? response.body : "";
+			expect( body.toLowerCase() ).to.include( "too many failed sign-in attempts" );
+		} );
+	} );
 } );

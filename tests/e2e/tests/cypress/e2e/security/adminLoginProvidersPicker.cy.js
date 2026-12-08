@@ -73,4 +73,39 @@ describe( "Admin allow password login flag", () => {
 		cy.url().should( "include", "editUser" );
 		cy.get( "input[name=allow_password_login][type=checkbox]" ).should( "exist" );
 	} );
+
+	it( "CP-137: restrict-to-system-user denies password login for non-system users", () => {
+		const stamp   = Date.now();
+		const loginId = `cp137restrict${stamp}`;
+		const email   = `${loginId}@example.com`;
+		const knownAs = `CP137 Restrict ${stamp}`;
+
+		cy.ensureAdminLoggedInForSettings();
+		cy.saveAdminLoginSecuritySettings( {
+			restrict_preside_login_to_system_user : "0"
+		} );
+		cy.createAdminQaUserViaUi( {
+			  loginId
+			, email
+			, knownAs
+			, allowPasswordLogin : true
+		} );
+
+		cy.saveAdminLoginSecuritySettings( {
+			restrict_preside_login_to_system_user : "1"
+		} );
+		cy.request( "/admin/login/logout/" );
+
+		cy.postAdminLoginAttempt( {
+			  loginId        : loginId
+			, password       : "Password1!"
+			, followRedirect : false
+		} ).then( ( response ) => {
+			expect( response.status ).to.be.oneOf( [ 200, 302 ] );
+			const location = response.headers.location || "";
+			if ( response.status === 302 ) {
+				expect( location ).to.include( "/admin/login" );
+			}
+		} );
+	} );
 } );
