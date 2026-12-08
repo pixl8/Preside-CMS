@@ -88,6 +88,31 @@ proident, sunt in Test #replacements[ dvs[3] ]#==RICHRENDERED==RICHRENDERED culp
 				expect( service.renderDelayedViewlets( "before" & tag & "after" ) ).toBe( "beforerendered-viewlet==RICHRENDEREDafter" );
 			} );
 
+			it( "renders a signed tag whose event name contains a hyphen", function(){
+				var service = _getService();
+				var tag     = service.renderDelayedViewletTag(
+					  event         = "page-types.first_time_login_page.index"
+					, args          = {}
+					, private       = true
+					, prePostExempt = false
+				);
+
+				mockColdbox.$( "renderViewlet" ).$args(
+					  event         = "page-types.first_time_login_page.index"
+					, args          = {}
+					, private       = true
+					, prePostExempt = false
+					, delayed       = false
+				).$results( "rendered-page" );
+				mockContentRenderer.$( "render" ).$args(
+					  renderer = "richeditor"
+					, data     = "rendered-page"
+					, args     = { isDelayedViewlet=true }
+				).$results( "rendered-page==RICHRENDERED" );
+
+				expect( service.renderDelayedViewlets( "before" & tag & "after" ) ).toBe( "beforerendered-page==RICHRENDEREDafter" );
+			} );
+
 			it( "removes a delayed viewlet comment that has no signature", function(){
 				var service = _getService();
 				var tag     = "<!--dv:admin.login.index()(private=true,prePostExempt=true)-->";
