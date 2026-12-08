@@ -78,7 +78,11 @@ proident, sunt in Test #replacements[ dvs[3] ]#==RICHRENDERED==RICHRENDERED culp
 					, prePostExempt = false
 					, delayed       = false
 				).$results( "rendered-viewlet" );
-				mockContentRenderer.$( "render" ).$args( renderer="richeditor", data="rendered-viewlet" ).$results( "rendered-viewlet==RICHRENDERED" );
+				mockContentRenderer.$( "render" ).$args(
+					  renderer = "richeditor"
+					, data     = "rendered-viewlet"
+					, args     = { isDelayedViewlet=true }
+				).$results( "rendered-viewlet==RICHRENDERED" );
 
 				expect( ReFind( "\(private=true,prePostExempt=false\)\(s=[A-Za-z0-9_-]+\)-->$", tag ) ).toBeGT( 0 );
 				expect( service.renderDelayedViewlets( "before" & tag & "after" ) ).toBe( "beforerendered-viewlet==RICHRENDEREDafter" );
