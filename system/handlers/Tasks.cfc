@@ -62,7 +62,7 @@ component {
 	 * Archive expired webflow instances
 	 *
 	 * @priority     5
-	 * @schedule     0 15 3 * * *
+	 * @schedule     0 0 * * * *
 	 * @timeout      1200
 	 * @displayName  Archive expired webflow instances
 	 * @displayGroup Cleanup
