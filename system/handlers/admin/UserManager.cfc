@@ -315,7 +315,10 @@ component extends="preside.system.base.AdminHandler" {
 		if ( IsTrue( rc.clear_login_lockout ?: "" ) ) {
 			var userRecord = presideObjectService.selectData( objectName="security_user", id=userId, selectFields=[ "login_id", "email_address" ] );
 			if ( userRecord.recordCount ) {
-				loginService.clearLoginLockout( loginId=userRecord.login_id );
+				loginService.clearLoginLockout(
+					  userId  = userId
+					, loginId = userRecord.login_id
+				);
 				loginService.clearLoginLockout( loginId=userRecord.email_address );
 			}
 		}

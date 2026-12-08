@@ -29,6 +29,10 @@ describe( "Admin login security audit", () => {
 				text.includes( "Login lockout" ) || text.includes( "Admin login lockout triggered" )
 				, "audit trail should mention login lockout"
 			).to.eq( true );
+			expect(
+				text.includes( "Anonymous" )
+				, "unknown-login lockout should be attributed to Anonymous, not System administrator"
+			).to.eq( true );
 		} );
 	} );
 } );
