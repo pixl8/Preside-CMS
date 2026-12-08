@@ -17,7 +17,13 @@
 				if ( IsJson( auditTrailData.detail ) ) {
 					auditTrailData.detail = DeserializeJson( auditTrailData.detail );
 				}
-				auditTrailData.userLink = event.buildAdminLink( linkto="auditTrail", queryString="user=" & auditTrailData.user );
+				if ( !Len( Trim( auditTrailData.known_as ?: "" ) ) ) {
+					auditTrailData.known_as      = translateResource( uri="cms:audittrail.anonymous.user", defaultValue="Anonymous" );
+					auditTrailData.email_address = auditTrailData.email_address ?: "";
+					auditTrailData.userLink      = "##";
+				} else {
+					auditTrailData.userLink = event.buildAdminLink( linkto="auditTrail", queryString="user=" & ( auditTrailData.user ?: "" ) );
+				}
 
 				auditTrailData.actionLink      = event.buildAdminLink( linkto="auditTrail", queryString="action=" & auditTrailData.action );
 				auditTrailData.actionTitle     = translateResource( uri="auditlog.#auditTrailData.type#:#auditTrailData.action#.title", defaultValue=action.action );

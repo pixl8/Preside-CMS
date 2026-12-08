@@ -52,12 +52,29 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				expect( service.isProviderEnabled( CreateUUId() ) ).toBeFalse();
 			} );
 		} );
+
+		describe( "listProviders()", function(){
+			it( "should return the configured admin login providers", function(){
+				var service = _getService( providers=[ "preside", "sso" ] );
+
+				expect( ArrayToList( service.listProviders() ) ).toBe( "preside,sso" );
+			} );
+
+			it( "should return an empty array when the setting is missing", function(){
+				var service = _getService( providers=[] );
+
+				mockColdbox.$( "getSetting" ).$args( "adminLoginProviders" ).$results( "" );
+
+				expect( service.listProviders() ).toBe( [] );
+			} );
+		} );
 	}
 
-	private any function _getService() {
+	private any function _getService( array providers=[ "preside" ] ) {
 		var service = createMock( object=new preside.system.services.admin.AdminLoginProviderService() );
 
 		mockColdbox = CreateStub();
+		mockColdbox.$( "getSetting" ).$args( "adminLoginProviders" ).$results( arguments.providers );
 
 		service.$( "$getColdbox", mockColdbox );
 		service.$( "$raiseError" );

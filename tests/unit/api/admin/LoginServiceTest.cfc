@@ -26,11 +26,26 @@
 			);
 
 			mockRequestContext.$( "isBackgroundThread", false );
+			mockRequestContext.$( "getClientIp", "127.0.0.1" );
+			mockLoginSecurityStateDao = getMockBox().createStub();
+			mockLoginSecurityStateDao.$( "selectData", QueryNew( "state_type,state_key,attempt_count,is_locked,window_start,expires" ) );
+			mockLoginSecurityStateDao.$( "insertData" );
+			mockLoginSecurityStateDao.$( "updateData", 0 );
+			mockLoginSecurityStateDao.$( "deleteData", 0 );
+
 			loginService = getMockBox().createMock( object=loginService );
 			loginService.$( "$audit" );
+			loginService.$( "$createNotification" );
+			loginService.$( "$raiseError" );
 			loginService.$( "_autoLogin", false );
 			loginService.$( "_deleteRememberMeCookie" );
 			loginService.$( "$getRequestContext", mockRequestContext );
+			loginService.$( "$getPresideSetting", 0 );
+			loginService.$( "$getPresideObject", mockLoginSecurityStateDao );
+			mockEmailService.$( "send" );
+			loginService.$property( propertyName="$helpers", mock={ isTrue=function( required any value ) {
+				return IsBoolean( arguments.value ) && arguments.value;
+			} } );
 		</cfscript>
 	</cffunction>
 
@@ -44,6 +59,15 @@
 		<cfscript>
 			sessionStorage.clearAll();
 			request.delete( "__presideCmsAminUserDetails" );
+			loginService.$( "$getPresideSetting", 0 );
+
+			for( var user in testUsers ) {
+				_getPresideObjectService().updateData(
+					  objectName = "security_user"
+					, id         = user.id
+					, data       = { allow_password_login=true }
+				);
+			}
 		</cfscript>
 	</cffunction>
 
@@ -195,6 +219,163 @@
 			_setupTestData();
 
 			assert( Len( Trim( usrId ) ) );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test24_login_shouldFail_whenPasswordExceedsMaxLength" returntype="void">
+		<cfscript>
+			loginService.$( "$getPresideSetting" ).$callback( function() {
+				var settingName = arguments.setting ?: ( arguments[ 2 ] ?: "" );
+
+				if ( settingName == "max_login_password_length" ) {
+					return 10;
+				}
+
+				return arguments.default ?: ( arguments[ 3 ] ?: 0 );
+			} );
+
+			super.assertFalse(
+				loginService.login( loginId=testUsers[1].loginId, password=RepeatString( "x", 20 ) )
+				, "Login should fail for over-length passwords"
+			);
+
+			loginService.$( "$getPresideSetting", 0 );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test25_login_shouldFail_whenPasswordLoginDisabled" returntype="void">
+		<cfscript>
+			_getPresideObjectService().updateData(
+				  objectName = "security_user"
+				, id         = testUsers[1].id
+				, data       = { allow_password_login=false }
+			);
+
+			super.assertFalse(
+				loginService.login( loginId=testUsers[1].loginId, password=testUsers[1].pw, loginProvider="preside" )
+				, "Login should fail when password login is disabled"
+			);
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test26_isPasswordLoginAllowedForUser_shouldDefaultTrueWhenMissing" returntype="void">
+		<cfscript>
+			super.assert(
+				loginService.isPasswordLoginAllowedForUser(
+					userRecord = {}
+				)
+			);
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test27_isPasswordLoginAllowedForUser_shouldRespectFalse" returntype="void">
+		<cfscript>
+			super.assertFalse(
+				loginService.isPasswordLoginAllowedForUser(
+					userRecord = { allow_password_login=false }
+				)
+			);
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test28_loginSecurityStateKey_shouldBeCaseInsensitive" returntype="void">
+		<cfscript>
+			makePublic( loginService, "_loginSecurityStateKey" );
+
+			super.assertEquals(
+				  loginService._loginSecurityStateKey( "Admin" )
+				, loginService._loginSecurityStateKey( "admin" )
+			);
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test29_accountLockoutStateKey_shouldPreferUserId" returntype="void">
+		<cfscript>
+			makePublic( loginService, "_accountLockoutStateKey" );
+
+			super.assertEquals(
+				  loginService._accountLockoutStateKey( loginId="alice", userId="USER-1" )
+				, loginService._accountLockoutStateKey( loginId="ALICE", userId="USER-1" )
+			);
+			super.assertEquals(
+				  loginService._accountLockoutStateKey( loginId="alice@example.com", userId="USER-1" )
+				, loginService._accountLockoutStateKey( loginId="alice", userId="USER-1" )
+			);
+			super.assertNotEquals(
+				  loginService._accountLockoutStateKey( loginId="alice" )
+				, loginService._accountLockoutStateKey( loginId="bob" )
+			);
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test30_isPasswordLoginAllowedForUser_shouldDenyNonSystemUserWhenRestricted" returntype="void">
+		<cfscript>
+			loginService.$( "isRestrictPasswordLoginToSystemUserEnabled", true );
+			loginService.$( "getSystemUserId", testUsers[6].id );
+
+			super.assertFalse(
+				loginService.isPasswordLoginAllowedForUser(
+					userRecord = { id=testUsers[1].id, allow_password_login=true }
+				)
+				, "Non-system users must not password-login when restrict is enabled"
+			);
+
+			super.assert(
+				loginService.isPasswordLoginAllowedForUser(
+					userRecord = { id=testUsers[6].id, allow_password_login=true }
+				)
+				, "System user should still be allowed when their flag is on"
+			);
+
+			super.assertFalse(
+				loginService.isPasswordLoginAllowedForUser(
+					userRecord = { id=testUsers[6].id, allow_password_login=false }
+				)
+				, "System user flag should still be respected under restrict"
+			);
+
+			loginService.$( "isRestrictPasswordLoginToSystemUserEnabled", false );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test31_login_shouldFail_forNonSystemUserWhenRestricted" returntype="void">
+		<cfscript>
+			loginService.$( "isRestrictPasswordLoginToSystemUserEnabled", true );
+			loginService.$( "getSystemUserId", testUsers[6].id );
+
+			super.assertFalse(
+				loginService.login( loginId=testUsers[1].loginId, password=testUsers[1].pw, loginProvider="preside" )
+				, "Login should fail for non-system users when restrict-to-system-user is enabled"
+			);
+
+			loginService.$( "isRestrictPasswordLoginToSystemUserEnabled", false );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test32_recordPasswordResetRequest_shouldAuditWithoutSystemUserActor" returntype="void">
+		<cfscript>
+			loginService.$( "$audit" );
+			loginService.$( "$getPresideSetting" ).$callback( function() {
+				var settingName = arguments.setting ?: ( arguments[ 2 ] ?: "" );
+
+				if ( settingName == "password_reset_max_attempts" ) {
+					return 1;
+				}
+				if ( settingName == "password_reset_window_seconds" ) {
+					return 300;
+				}
+
+				return arguments.default ?: ( arguments[ 3 ] ?: 0 );
+			} );
+
+			loginService.recordPasswordResetRequest( ipAddress="203.0.113.10" );
+
+			super.assert( ArrayLen( loginService.$callLog().$audit ?: [] ) >= 1 );
+			var auditCall = loginService.$callLog().$audit[ 1 ];
+			super.assertEquals( "", auditCall.userId ?: "" );
+			super.assertEquals( "password_reset_rate_limited", auditCall.action ?: "" );
+
+			loginService.$( "$getPresideSetting", 0 );
 		</cfscript>
 	</cffunction>
 
