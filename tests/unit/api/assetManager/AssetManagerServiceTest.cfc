@@ -604,7 +604,7 @@ component extends="testbox.system.BaseSpec"{
 				var folderId = CreateUUId();
 
 				service.$( "getCascadingFolderSettings", { allowed_filetypes="pdf" } );
-				mockFileTypesService.$( "expandTypeList" ).$args( types=[ "pdf" ], prefixExtensionsWithPeriod=true ).$results( [ ".pdf" ] );
+				service.$( "expandTypeList" ).$args( [ "pdf" ], true ).$results( [ ".pdf" ] );
 
 				expect( service.getFolderRestrictions( id=folderId ).allowedExtensions ).toBe( ".pdf" );
 			} );

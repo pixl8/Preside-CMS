@@ -1,5 +1,5 @@
 <cfscript>
-	dirs = DirectoryList( path="integration/api", listinfo="name" );
+	dirs = DirectoryList( path="unit/api", listinfo="name" );
 	ArraySort( dirs, "text" );
 </cfscript>
 <style>
