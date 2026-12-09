@@ -128,8 +128,8 @@ component extends="preside.system.base.AdminHandler" {
 		var fileTypeInfo     = assetManagerService.getAssetType( name=asset.asset_type );
 		var allowedExtension = Len( Trim( fileTypeInfo.extension ?: "" ) ) ? ".#fileTypeInfo.extension#" : "";
 		var folder           = asset.asset_folder ?: "";
-		var folderRestrictions = Len( Trim( folder ) ) ? assetManagerService.getFolderRestrictions( id=folder ) : {};
-		var maxFileSize      = Val( folderRestrictions.maxFileSize ?: getSetting( name="assetManager" ).maxFileSize ?: 100 );
+		var folderRestrictions = assetManagerService.getFolderRestrictions( id=Len( Trim( folder ) ) ? folder : assetManagerService.getRootFolderId() );
+		var maxFileSize      = Val( folderRestrictions.maxFileSize );
 		var chunkingThreshold = 0; // Force all files through chunked path on this page
 
 		event.includeData( {
