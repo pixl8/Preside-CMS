@@ -244,7 +244,7 @@
 			  , listingColumnIndexForField, listingSortMatchesDefault, persistListingFilterState, loadListingFilterState
 			  , syncListingSortBadges, listingTableScroller, syncPinnedColumnOverflow, fitListingToViewport, scheduleListingViewportFit
 			  , prePopulateFilter, toggleAdvancedFilter, syncAdvancedFilterToggle, getFavourites, getMergedFilterExpression
-			  , enabledContextHotkeys, refreshFavourites, updateSelectAllOptionRecordCount
+			  , enabledContextHotkeys, refreshFavourites, updateSelectAllOptionRecordCount, updateFilterBuilderRecordCount
 			  , activateSelectAllOption, deactivateSelectAllOption, redrawTable, getSearchQuery
 			  , applyListingFooter, listingFooterIsMapped, listingFooterRows, listingFooterCell
 			  , listingFooterColumnField, listingFooterValue, renderMappedListingFooter
@@ -2956,6 +2956,7 @@
 						$container.presideLoadingSheen( false );
 						if ( dtApi ) {
 							updateSelectAllOptionRecordCount( dtApi.page.info().recordsTotal );
+							updateFilterBuilderRecordCount( dtApi.page.info().recordsDisplay );
 						}
 						api.columns.adjust();
 						fitListingToViewport();
@@ -3065,6 +3066,12 @@
 				var $form = $listingTable.closest( ".multi-action-form" );
 				if ( $form.length ) {
 					$form.find( ".batch-update-select-all .matching-record-count" ).html( newCount );
+				}
+			};
+			updateFilterBuilderRecordCount = function( newCount ){
+				var $count = $filterDiv.find( ".rules-engine-condition-builder-filter-count-external" );
+				if ( $count.length ) {
+					$count.text( Intl.NumberFormat().format( newCount ) ).closest( ".rules-engine-condition-builder-filter-count" ).toggleClass( "hide", newCount == UNKNOWN_TOTAL );
 				}
 			};
 			activateSelectAllOption = function(){
