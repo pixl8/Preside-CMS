@@ -921,6 +921,13 @@ component displayName="Preside Object Service" {
 					args.updateColumns.append( key );
 				}
 			}
+		} else if ( existedBefore
+		         && dateModifiedField.len()
+		         && StructKeyExists( cleanedData, dateModifiedField )
+		         && !ArrayFindNoCase( args.updateColumns, dateModifiedField )
+		         && !ArrayFindNoCase( args.matchColumns, dateModifiedField )
+		) {
+			ArrayAppend( args.updateColumns, dateModifiedField );
 		}
 
 		if ( existedBefore && oldData.recordCount ) {
