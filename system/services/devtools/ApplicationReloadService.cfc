@@ -54,7 +54,7 @@ component {
 			$systemOutput( "Attempting graceful application shutdown..." );
 			$announceInterception( "onApplicationEnd" );
 			$getColdbox().getWirebox().shutdownSingletons( arguments.force );
-			$systemOutput( "Gracefull application shutdown complete" );
+			$systemOutput( "Graceful application shutdown complete" );
 		}
 	}
 
