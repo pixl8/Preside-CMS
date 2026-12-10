@@ -472,6 +472,7 @@ component {
 			    , "-"
 			    , "emailCenterSettings"
 			    , "emailCenterLogs"
+			    , "emailCenterActivityLogs"
 			    , "emailCenterQueue"
 			  ]
 		};
@@ -522,6 +523,14 @@ component {
 			, buildLinkArgs = { linkTo="emailcenter.logs" }
 			, title         = "cms:emailcenter.logs.menu.title"
 			, icon          = "fa-file-alt"
+		};
+		settings.adminMenuItems.emailCenterActivityLogs = {
+			  feature       = "emailcenter"
+			, permissionKey = "emailcenter.logs.view"
+			, activeChecks  = { handlerPatterns="^admin\.emailcenter\.activitylogs" }
+			, buildLinkArgs = { linkTo="emailcenter.activityLogs" }
+			, title         = "cms:emailcenter.activityLogs.menu.title"
+			, icon          = "fa-mouse-pointer"
 		};
 		settings.adminMenuItems.emailCenterQueue = {
 			  feature       = "customEmailTemplates"
