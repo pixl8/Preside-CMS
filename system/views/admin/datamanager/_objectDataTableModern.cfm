@@ -262,18 +262,19 @@
 					</div>
 					<div id="quick-filter-form-#instanceId#" class="in clearfix">
 						#renderFormControl(
-							  name        = "filter"
-							, id          = "filter-#instanceId#"
-							, type        = "rulesEngineFilterBuilder"
-							, context     = "admin"
-							, contextData = args.filterContextData
-							, excludeTags = args.excludeFilterExpressionTags
-							, object      = args.objectName
-							, label       = ""
-							, layout      = ""
-							, compact     = true
-							, showCount   = true
-							, showPreview = false
+							  name          = "filter"
+							, id            = "filter-#instanceId#"
+							, type          = "rulesEngineFilterBuilder"
+							, context       = "admin"
+							, contextData   = args.filterContextData
+							, excludeTags   = args.excludeFilterExpressionTags
+							, object        = args.objectName
+							, label         = ""
+							, layout        = ""
+							, compact       = true
+							, showCount     = true
+							, externalCount = true
+							, showPreview   = false
 						)#
 
 						<cfif allowManageFilter>
