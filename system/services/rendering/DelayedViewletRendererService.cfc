@@ -36,10 +36,6 @@ component {
 	 *
 	 */
 	public string function renderDelayedViewlets( required string content ) {
-		if ( !$isFeatureEnabled( "delayedViewlets" ) ) {
-			return arguments.content;
-		}
-
 		var eventNameRegex   = "[a-zA-Z0-9_.-]+";
 		var encodedArgsRegex = "[a-zA-Z0-9%=,_\$\s\+\/]*";
 		var signatureRegex   = "[A-Za-z0-9_-]+";
