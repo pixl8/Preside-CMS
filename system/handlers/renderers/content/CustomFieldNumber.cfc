@@ -101,7 +101,7 @@ component {
 
 	private struct function _getDisplayConfig( event, rc, prc, args={} ) {
 		return customFieldTypesService.getDisplayConfig(
-			  dataType   = "integer"
+			  dataType   = _getDataType( argumentCollection=arguments )
 			, typeConfig = _getPropertyAttribute( argumentCollection=arguments, attributeName="customFieldDisplayConfig" )
 		);
 	}

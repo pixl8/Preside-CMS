@@ -278,6 +278,10 @@ component {
 		return cache[ cacheKey ];
 	}
 
+	public void function clearCache() {
+		_setCache( {} );
+	}
+
 	public void function registerRenderer( required string name, string context="default", string viewlet="", array chain=[] ) {
 		var renderers = _getRenderers();
 

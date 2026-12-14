@@ -321,31 +321,48 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				expect( definition.autofilter ).toBeFalse();
 			} );
 
-			it( "should keep the standard renderer when display options are left at their defaults", function(){
+			it( "should always use the custom field display renderer for types with display options", function(){
 				var injector = _getInjector();
 
 				_useRealTypesService( injector, "boolean" );
 
-				var definition = injector.buildPropertyDefinition(
+				var defaults = injector.buildPropertyDefinition(
 					  field      = { id=16, kind="static", data_type="boolean", key="is_vip", label="VIP", type_config="" }
 					, objectName = "elf_test_object"
 				);
-
-				expect( definition.renderer ).toBe( "plaintext" );
-				expect( definition.customFieldDisplayConfig ).toInclude( "checkCross" );
-			} );
-
-			it( "should switch to the custom field renderer once display options differ from the defaults", function(){
-				var injector = _getInjector();
-
-				_useRealTypesService( injector, "boolean" );
-
-				var definition = injector.buildPropertyDefinition(
+				var customised = injector.buildPropertyDefinition(
 					  field      = { id=17, kind="static", data_type="boolean", key="is_vip", label="VIP", type_config='{"booleanDisplay":"yesNo"}' }
 					, objectName = "elf_test_object"
 				);
 
-				expect( definition.renderer ).toBe( "customFieldBoolean" );
+				expect( defaults.renderer ).toBe( "customFieldBoolean" );
+				expect( defaults.customFieldDisplayConfig ).toInclude( "checkCross" );
+				expect( customised.renderer ).toBe( "customFieldBoolean" );
+			} );
+
+			it( "should always use the custom field number renderer so display settings apply in listings", function(){
+				var injector = _getInjector();
+
+				_useRealTypesService( injector, "integer", {
+					  type        = "numeric"
+					, control     = "spinner"
+					, typedColumn = "int_value"
+					, renderer    = "integer"
+				} );
+
+				var defaults = injector.buildPropertyDefinition(
+					  field      = { id=22, kind="static", data_type="integer", key="year_founded", label="Year", type_config="" }
+					, objectName = "elf_test_object"
+				);
+				var noGrouping = injector.buildPropertyDefinition(
+					  field      = { id=23, kind="static", data_type="integer", key="year_founded", label="Year", type_config='{"useGrouping":false}' }
+					, objectName = "elf_test_object"
+				);
+
+				expect( defaults.renderer ).toBe( "customFieldNumber" );
+				expect( defaults.customFieldDisplayConfig ).toInclude( "useGrouping" );
+				expect( noGrouping.renderer ).toBe( "customFieldNumber" );
+				expect( noGrouping.customFieldDisplayConfig ).toInclude( '"useGrouping":false' );
 			} );
 
 			it( "should place custom object fields in the default view group after the built-in fields", function(){
@@ -402,12 +419,19 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		} );
 	}
 
-	private void function _useRealTypesService( required any injector, required string dataType ) {
+	private void function _useRealTypesService( required any injector, required string dataType, struct typeMeta={} ) {
 		var realTypes = new preside.system.services.customFields.CustomFieldTypesService( configuredTypes={} );
+		var meta      = {
+			  type        = arguments.typeMeta.type        ?: "boolean"
+			, control     = arguments.typeMeta.control     ?: "yesNoSwitch"
+			, typedColumn = arguments.typeMeta.typedColumn ?: "boolean_value"
+			, renderer    = arguments.typeMeta.renderer    ?: "boolean"
+		};
 
-		variables.mockTypesService.$( "getType" ).$args( arguments.dataType ).$results( { type="boolean", control="yesNoSwitch" } );
-		variables.mockTypesService.$( "getControl" ).$args( arguments.dataType ).$results( "yesNoSwitch" );
-		variables.mockTypesService.$( "getTypedColumn" ).$args( arguments.dataType ).$results( "boolean_value" );
+		variables.mockTypesService.$( "getType" ).$args( arguments.dataType ).$results( meta );
+		variables.mockTypesService.$( "getControl" ).$args( arguments.dataType ).$results( meta.control );
+		variables.mockTypesService.$( "getTypedColumn" ).$args( arguments.dataType ).$results( meta.typedColumn );
+		variables.mockTypesService.$( "getRenderer" ).$args( arguments.dataType ).$results( meta.renderer );
 		variables.mockTypesService.$( method="getDisplayConfig", callback=function( dataType, typeConfig ){
 			return realTypes.getDisplayConfig( argumentCollection=arguments );
 		} );
