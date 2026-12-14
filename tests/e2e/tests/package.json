@@ -4,9 +4,9 @@
     "cypress:open": "cypress open --e2e --browser chromium"
   },
   "devDependencies": {
-    "cypress": "^16.1.1"
+    "cypress": "^16.4.0"
   },
   "allowScripts": {
-    "cypress@16.1.1": true
+    "cypress@16.4.0": true
   }
 }
