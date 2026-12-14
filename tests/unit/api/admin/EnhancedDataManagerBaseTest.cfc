@@ -5,9 +5,12 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			beforeEach( function(){
 				variables.handler = CreateMock( object=new preside.system.base.EnhancedDataManagerBase() );
 				variables.customFieldsService = createStub();
+				variables.adminDataViewsService = createStub();
 
 				handler.$property( propertyName="presideCustomFieldsService", mock=customFieldsService );
+				handler.$property( propertyName="adminDataViewsService"     , mock=adminDataViewsService );
 				handler.$( "isFeatureEnabled", true );
+				adminDataViewsService.$( "getRendererForField", "plaintext" );
 				makePublic( handler, "_addCustomFieldsTab", "addCustomFieldsTab" );
 				makePublic( handler, "_getCustomFieldsForRecord", "getCustomFieldsForRecord" );
 			} );
@@ -48,6 +51,24 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				};
 				customFieldsService.$( "isObjectEnabled", true );
 				customFieldsService.$( "listFieldsForRecord", [] );
+
+				handler.addCustomFieldsTab( event={}, rc={}, prc={}, args=args );
+
+				expect( args.tabs ).toBe( [ "default" ] );
+			} );
+
+			it( "should not add the tab when all custom fields use the none admin renderer", function(){
+				var args = {
+					  objectName = "test_object"
+					, record     = { id="record-1" }
+					, tabs       = [ "default" ]
+				};
+				customFieldsService.$( "isObjectEnabled", true );
+				customFieldsService.$( "listFieldsForRecord", [ { key="related_records" } ] );
+				adminDataViewsService.$( "getRendererForField" ).$args(
+					  objectName   = "test_object"
+					, propertyName = "related_records"
+				).$results( "none" );
 
 				handler.addCustomFieldsTab( event={}, rc={}, prc={}, args=args );
 
