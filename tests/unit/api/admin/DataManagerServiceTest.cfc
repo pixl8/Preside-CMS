@@ -121,6 +121,91 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 
 		} );
 
+		describe( "listAvailableDataManagerObjects()", function(){
+			it( "should return grouped objects and objects enabled via datamanagerEnabled", function(){
+				var dataManagerService = _getService();
+				var expected = [
+					  { id="object1", title="Object 1" }
+					, { id="object2", title="Object 2" }
+					, { id="object4", title="Object 4" }
+					, { id="object5", title="Object 5" }
+				];
+
+				mockCustomizationService.$( "runCustomization", true );
+				mockPoService.$( "getObjectAttribute" ).$args( objectName="object5", attributeName="datamanagerEnabled", defaultValue="" ).$results( true );
+
+				expect( dataManagerService.listAvailableDataManagerObjects() ).toBe( expected );
+			} );
+
+			it( "should exclude objects that are neither grouped nor datamanagerEnabled", function(){
+				var dataManagerService = _getService();
+				var expected = [
+					  { id="object1", title="Object 1" }
+					, { id="object2", title="Object 2" }
+					, { id="object4", title="Object 4" }
+				];
+
+				mockCustomizationService.$( "runCustomization", true );
+
+				expect( dataManagerService.listAvailableDataManagerObjects() ).toBe( expected );
+			} );
+
+			it( "should not contain objects to which the logged in user does not have read permissions", function(){
+				var dataManagerService = _getService();
+				var expected = [
+					  { id="object1", title="Object 1" }
+				];
+
+				// available objects checked in listObjects order: object1, object2, object4
+				mockCustomizationService.$( "runCustomization" ).$results( true, false, false );
+
+				expect( dataManagerService.listAvailableDataManagerObjects() ).toBe( expected );
+			} );
+
+			it( "should not return objects that are exclusive to a site template that is not the active template", function(){
+				var dataManagerService = _getService();
+				var expected = [
+					  { id="object1", title="Object 1" }
+					, { id="object2", title="Object 2" }
+					, { id="object4", title="Object 4" }
+					, { id="object5", title="Object 5" }
+				];
+
+				mockCustomizationService.$( "runCustomization", true );
+				mockPoService.$( "listObjects", [ "object1", "object2", "object3", "object4", "object5", "object6" ] );
+				mockPoService.$( "getObjectAttribute" ).$args( objectName="object5", attributeName="datamanagerEnabled", defaultValue="" ).$results( true );
+				mockPoService.$( "getObjectAttribute" ).$args( objectName="object6", attributeName="siteTemplates"   , defaultValue="*" ).$results( "sometemplate" );
+				mockPoService.$( "getObjectAttribute" ).$args( objectName="object6", attributeName="datamanagergroup", defaultValue="" ).$results( "" );
+				mockPoService.$( "getObjectAttribute" ).$args( objectName="object6", attributeName="datamanagerEnabled", defaultValue="" ).$results( true );
+				mockI18nPlugin.$( "translateResource" ).$args( uri="preside-objects.object6:title" ).$results( "Object 6" );
+				mockSiteService.$( "getActiveSiteTemplate", "someotherteplate" );
+
+				expect( dataManagerService.listAvailableDataManagerObjects() ).toBe( expected );
+			} );
+
+			it( "should return objects that are exclusive to the active site template", function(){
+				var dataManagerService = _getService();
+				var expected = [
+					  { id="object1", title="Object 1" }
+					, { id="object2", title="Object 2" }
+					, { id="object4", title="Object 4" }
+					, { id="object5", title="Object 5" }
+					, { id="object6", title="Object 6" }
+				];
+
+				mockCustomizationService.$( "runCustomization", true );
+				mockPoService.$( "listObjects", [ "object1", "object2", "object3", "object4", "object5", "object6" ] );
+				mockPoService.$( "getObjectAttribute" ).$args( objectName="object5", attributeName="datamanagerEnabled", defaultValue="" ).$results( true );
+				mockPoService.$( "getObjectAttribute" ).$args( objectName="object6", attributeName="siteTemplates"   , defaultValue="*" ).$results( "sometemplate" );
+				mockPoService.$( "getObjectAttribute" ).$args( objectName="object6", attributeName="datamanagergroup", defaultValue="" ).$results( "" );
+				mockPoService.$( "getObjectAttribute" ).$args( objectName="object6", attributeName="datamanagerEnabled", defaultValue="" ).$results( true );
+				mockI18nPlugin.$( "translateResource" ).$args( uri="preside-objects.object6:title" ).$results( "Object 6" );
+				mockSiteService.$( "getActiveSiteTemplate", "sometemplate" );
+
+				expect( dataManagerService.listAvailableDataManagerObjects() ).toBe( expected );
+			} );
+		} );
+
 		describe( "listGridFields()", function(){
 			it( "should return configured grid fields for object", function(){
 				var dataManagerService = _getService();
@@ -459,6 +544,7 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		mockCloningService       = createEmptyMock( "preside.system.services.presideObjects.PresideObjectCloningService" );
 		mockMultilingualService  = createEmptyMock( "preside.system.services.i18n.MultilingualPresideObjectService" );
 		enumService              = createEmptyMock( "preside.system.services.enum.EnumService" );
+		mockHelpers              = createStub();
 
 		_setupMockObjectMeta();
 
@@ -477,6 +563,10 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		) );
 
 		svc.$( "$isFeatureEnabled" ).$args( "sites" ).$results( true );
+		svc.$property( propertyName="$helpers", mock=mockHelpers );
+		mockHelpers.$( method="isTrue", callback=function( val ){
+			return IsBoolean( arguments.val ?: "" ) && arguments.val;
+		} );
 
 		return svc;
 	}
@@ -487,9 +577,10 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		mockPoService.$( "getObjectAttribute" ).$args( objectName="object1", attributeName="datamanagergroup" ).$results( "somegroup" );
 		mockPoService.$( "getObjectAttribute" ).$args( objectName="object2", attributeName="datamanagergroup" ).$results( "somegroup" );
 		mockPoService.$( "getObjectAttribute" ).$args( objectName="object3", attributeName="datamanagergroup" ).$results( "" );
-		mockPoService.$( "getObjectAttribute" ).$args( objectName="object3", attributeName="datamanagerEnabled" ).$results( "" );
+		mockPoService.$( "getObjectAttribute" ).$args( objectName="object3", attributeName="datamanagerEnabled", defaultValue="" ).$results( "" );
 		mockPoService.$( "getObjectAttribute" ).$args( objectName="object4", attributeName="datamanagergroup" ).$results( "anothergroup" );
 		mockPoService.$( "getObjectAttribute" ).$args( objectName="object5", attributeName="datamanagergroup" ).$results( "" );
+		mockPoService.$( "getObjectAttribute" ).$args( objectName="object5", attributeName="datamanagerEnabled", defaultValue="" ).$results( "" );
 
 		mockPoService.$( "getObjectAttribute" ).$args( objectName="object1", attributeName="siteTemplates", defaultValue="*" ).$results( "*" );
 		mockPoService.$( "getObjectAttribute" ).$args( objectName="object2", attributeName="siteTemplates", defaultValue="*" ).$results( "*" );
