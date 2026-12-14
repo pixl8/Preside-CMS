@@ -13,6 +13,7 @@ component {
 	property name="customFieldsValueTableService"                 inject="delayedInjector:customFieldsValueTableService";
 	property name="customFieldTypesService"                       inject="delayedInjector:customFieldTypesService";
 	property name="adminDataViewsService"                         inject="delayedInjector:adminDataViewsService";
+	property name="contentRendererService"                        inject="delayedInjector:contentRendererService";
 	property name="relationshipGuidance"                          inject="delayedInjector:relationshipGuidance";
 	property name="rulesEngineExpressionService"                  inject="delayedInjector:rulesEngineExpressionService";
 	property name="rulesEngineFilterService"                      inject="delayedInjector:rulesEngineFilterService";
@@ -90,6 +91,9 @@ component {
 		if ( $isFeatureEnabled( "admin" ) ) {
 			try {
 				adminDataViewsService.clearCache();
+			} catch ( any e ) {}
+			try {
+				contentRendererService.clearCache();
 			} catch ( any e ) {}
 		}
 		if ( $isFeatureEnabled( "rulesEngine" ) ) {
@@ -253,10 +257,7 @@ component {
 			var displayConfig = customFieldTypesService.getDisplayConfig( dataType=dataType, typeConfig=field.type_config ?: "" );
 			if ( !StructIsEmpty( displayConfig ) ) {
 				definition.customFieldDisplayConfig = SerializeJson( displayConfig );
-
-				if ( !customFieldTypesService.isDefaultDisplayConfig( dataType, displayConfig ) ) {
-					definition.renderer = customFieldTypesService.getDisplayRenderer( dataType );
-				}
+				definition.renderer = customFieldTypesService.getDisplayRenderer( dataType );
 			}
 		} else if ( kind == "aggregate" ) {
 			definition.type       = "numeric";
