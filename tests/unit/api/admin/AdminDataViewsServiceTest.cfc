@@ -103,6 +103,21 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 					, value        = value
 				) ).toBe( rendered );
 			} );
+
+			it( "should return an empty string when the field admin renderer is none", function(){
+				var service = _getService();
+
+				service.$( "getRendererForField" ).$results( "none" );
+				mockContentRenderer.$( "render", "should-not-be-called" );
+
+				expect( service.renderField(
+					  recordId     = CreateUUId()
+					, objectName   = "testobject"
+					, propertyName = "hidden_prop"
+					, value        = "x"
+				) ).toBe( "" );
+				expect( mockContentRenderer.$never( "render" ) ).toBeTrue();
+			} );
 		} );
 
 		describe( "listRenderableObjectProperties()", function(){

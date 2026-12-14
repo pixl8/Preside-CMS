@@ -493,16 +493,17 @@ component extends="preside.system.base.AdminHandler" {
 	}
 
 	private string function _customFieldsTab( event, rc, prc, args={} ) {
-		var fields = _getCustomFieldsForRecord( argumentCollection=arguments );
-		if ( !ArrayLen( fields ) ) {
+		var objectName = args.objectName ?: "";
+		var properties = _getRenderableCustomFieldProperties( argumentCollection=arguments );
+		if ( !ArrayLen( properties ) ) {
 			return "";
 		}
 
 		var group = adminDataViewsService.getViewGroupDetail(
-			  objectName = args.objectName ?: ""
+			  objectName = objectName
 			, groupName  = "customFields"
 		);
-		group.properties = fields.map( ( field ) => field.key );
+		group.properties = properties;
 		group.append( args, false );
 
 		return renderViewlet( event="admin.datahelpers.displayGroup", args=group );
@@ -620,7 +621,7 @@ component extends="preside.system.base.AdminHandler" {
 	}
 
 	private void function _addCustomFieldsTab( event, rc, prc, args={} ) {
-		if ( !( variables.customFieldsTabEnabled ?: true ) || !ArrayLen( _getCustomFieldsForRecord( argumentCollection=arguments ) ) ) {
+		if ( !( variables.customFieldsTabEnabled ?: true ) || !ArrayLen( _getRenderableCustomFieldProperties( argumentCollection=arguments ) ) ) {
 			return;
 		}
 
@@ -644,6 +645,19 @@ component extends="preside.system.base.AdminHandler" {
 			  objectName = objectName
 			, record     = args.record ?: {}
 		);
+	}
+
+	private array function _getRenderableCustomFieldProperties( event, rc, prc, args={} ) {
+		var objectName = args.objectName ?: "";
+		var properties = [];
+
+		for( var field in _getCustomFieldsForRecord( argumentCollection=arguments ) ) {
+			if ( adminDataViewsService.getRendererForField( objectName=objectName, propertyName=field.key ) != "none" ) {
+				ArrayAppend( properties, field.key );
+			}
+		}
+
+		return properties;
 	}
 
 	private boolean function _tabExists( required array tabs, required string tabId ) {
