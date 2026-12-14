@@ -370,7 +370,8 @@ component singleton=true presideservice=true {
 		, required string alias
 	) {
 		var relationships = _getRelationships();
-		var joins         = ( relationships[ arguments.oneObjectName ] ?: {} )[ arguments.manyObjectName ] ?: [];
+		var oneObjJoins   = relationships[ arguments.oneObjectName ] ?: {}
+		var joins         = oneObjJoins[ arguments.manyObjectName ] ?: [];
 
 		for( var i=1; i<=ArrayLen( joins ); i++ ) {
 			if ( ( joins[ i ].type ?: "" ) == "one-to-many" && ( joins[ i ].fk ?: "" ) == arguments.fkName ) {
