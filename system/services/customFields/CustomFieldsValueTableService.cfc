@@ -159,7 +159,7 @@ component {
 			, int_value = {
 				  name         = "int_value"
 				, type         = "numeric"
-				, dbtype       = "int"
+				, dbtype       = "bigint"
 				, control      = "none"
 				, maxLength    = 0
 				, generator    = "none"
