@@ -1,0 +1,12 @@
+{
+    "app":{
+        "cfengine":"lucee@7.0.6.10"
+    },
+    "name":"presidetests-cms3341",
+    "openbrowser":false,
+    "web":{
+        "http":{
+            "port":9999
+        }
+    }
+}

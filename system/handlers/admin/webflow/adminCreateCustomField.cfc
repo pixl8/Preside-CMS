@@ -138,6 +138,21 @@ component {
 		return arguments.validationResult.validated();
 	}
 
+	private boolean function oneToManyAction( event, rc, prc, wfInstance, validationResult, persistData ) {
+		var state = arguments.wfInstance.getState();
+		StructAppend( arguments.persistData, { kind=state.kind ?: "one_to_many", target_object=state.target_object ?: "" }, false );
+		prc.record = { kind="one_to_many", target_object=state.target_object ?: "" };
+
+		runEvent(
+			  event          = "admin.datamanager.custom_field._validateOneToManyConfig"
+			, private        = true
+			, prePostExempt  = true
+			, eventArguments = { args={ formData=arguments.persistData, validationResult=arguments.validationResult } }
+		);
+
+		return arguments.validationResult.validated();
+	}
+
 	private string function forms( event, rc, prc, args={}, wfInstance ) {
 		var state = arguments.wfInstance.getState();
 
@@ -190,11 +205,16 @@ component {
 	private string function permissions( event, rc, prc, args={}, wfInstance ) {
 		var state = arguments.wfInstance.getState();
 
+		if ( ( state.kind ?: "" ) == "one_to_many" && !StructKeyExists( state, "flags" ) ) {
+			state.flags = "filterable";
+		}
+
 		return renderForm(
 			  formName         = "webflow.adminCreateCustomField.permissions"
 			, context          = "admin"
 			, formId           = "webflow-adminCreateCustomField-#( args.instanceRef ?: "" )#-permissions"
 			, savedData        = state
+			, additionalArgs   = { fields={ flags={ defaultValue=( state.kind ?: "" ) == "one_to_many" ? "filterable" : "show_in_listing,filterable,data_exportable,batch_editable" } } }
 			, validationResult = rc.validationResult ?: ""
 		);
 	}
@@ -334,6 +354,12 @@ component {
 			data.related_data_relationship = Trim( merged.related_data_relationship ?: "" );
 			data.related_data_property     = Trim( merged.related_data_property     ?: "" );
 			data.batch_editable            = false;
+		}
+
+		if ( kind == "one_to_many" ) {
+			data.related_object   = Trim( merged.related_object   ?: "" );
+			data.relationship_key = Trim( merged.relationship_key ?: "" );
+			data.batch_editable   = false;
 		}
 
 		return data;

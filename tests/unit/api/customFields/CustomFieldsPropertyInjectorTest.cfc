@@ -202,6 +202,66 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				expect( definition.excludeDataExport ).toBeFalse();
 			} );
 
+			it( "should inject a one-to-many relationship property without a formula", function(){
+				var injector   = _getInjector();
+				var definition = injector.buildPropertyDefinition(
+					  field      = {
+						  id               = 30
+						, kind             = "one_to_many"
+						, key              = "related_contacts"
+						, label            = "Related contacts"
+						, related_object   = "crm_contact"
+						, relationship_key = "organisation"
+						, filterable       = true
+					  }
+					, objectName = "elf_test_object"
+				);
+
+				expect( definition.relationship     ).toBe( "one-to-many" );
+				expect( definition.relatedto        ).toBe( "crm_contact" );
+				expect( definition.relationshipKey  ).toBe( "organisation" );
+				expect( StructKeyExists( definition, "formula" ) ).toBeFalse();
+				expect( definition.control          ).toBe( "none" );
+				expect( definition.adminRenderer    ).toBe( "none" );
+				expect( definition.batchEditable    ).toBeFalse();
+				expect( definition.autofilter       ).toBeTrue();
+				expect( definition.datamanagerUserColumn ).toBeFalse();
+				expect( definition.excludeDataExport     ).toBeTrue();
+				expect( definition.customFieldKind  ).toBe( "one_to_many" );
+			} );
+
+			it( "should honour listing, export and filter flags on one-to-many fields", function(){
+				var injector   = _getInjector();
+				var definition = injector.buildPropertyDefinition(
+					  field      = {
+						  id               = 31
+						, kind             = "one_to_many"
+						, key              = "related_contacts"
+						, label            = "Related contacts"
+						, related_object   = "crm_contact"
+						, relationship_key = "organisation"
+						, show_in_listing  = true
+						, data_exportable  = true
+						, filterable       = false
+					  }
+					, objectName = "elf_test_object"
+				);
+
+				expect( definition.datamanagerUserColumn ).toBeTrue();
+				expect( definition.excludeDataExport     ).toBeFalse();
+				expect( definition.autofilter            ).toBeFalse();
+			} );
+
+			it( "should return an empty formula for one-to-many fields", function(){
+				var injector = _getInjector();
+				var formula  = injector.buildFormula(
+					  field      = { id=32, kind="one_to_many", key="related_contacts", related_object="crm_contact", relationship_key="organisation" }
+					, objectName = "elf_test_object"
+				);
+
+				expect( formula ).toBe( "" );
+			} );
+
 			it( "should never mark related-data fields as editable", function(){
 				var injector = _getInjector();
 
@@ -404,11 +464,16 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		variables.mockCustomFieldsService.$( "getFieldListingLabel", "Nickname" );
 		variables.mockCustomFieldsService.$( "resolveRelatedDataPath", { valid=false, formula="", type="string", renderer="", relatedTo="", relationship="none" } );
 
+		variables.mockCustomFieldsService.$( "isRealManyToOneRelationshipKey", false );
+		variables.mockRelationshipGuidance = createStub();
+		variables.mockRelationshipGuidance.$( "setOneToManyJoinAlias", true );
+
 		injector.$property( propertyName="presideObjectService"            , mock=variables.mockPoService );
 		injector.$property( propertyName="customFieldsService"             , mock=variables.mockCustomFieldsService );
 		injector.$property( propertyName="customFieldsValueTableService"   , mock=variables.mockValueTables );
 		injector.$property( propertyName="customFieldTypesService"         , mock=variables.mockTypesService );
 		injector.$property( propertyName="adminDataViewsService"           , mock=variables.mockAdminDataViewsService );
+		injector.$property( propertyName="relationshipGuidance"            , mock=variables.mockRelationshipGuidance );
 		injector.$property( propertyName="rulesEngineExpressionService"    , mock=variables.mockExpressionService );
 		injector.$property( propertyName="rulesEngineFilterService"        , mock=createStub() );
 		injector.$property( propertyName="$helpers"                        , mock=helpers );

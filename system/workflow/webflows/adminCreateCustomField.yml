@@ -26,6 +26,7 @@ webflow:
     - display
     - aggregate
     - relatedData
+    - oneToMany
     - forms
     - permissions
 
@@ -105,6 +106,23 @@ webflow:
     next:
     - permissions
 
+  - id: oneToMany
+    canCancel: true
+    condition:
+      ref: string.IsEqual
+      args:
+        value: $kind
+        pattern: one_to_many
+    display:
+      form: webflow.adminCreateCustomField.oneToMany
+    submission:
+      handler:
+        event: admin.webflow.adminCreateCustomField.oneToManyAction
+    prev:
+    - basics
+    next:
+    - permissions
+
   - id: forms
     canCancel: true
     condition:
@@ -139,6 +157,7 @@ webflow:
     - display
     - aggregate
     - relatedData
+    - oneToMany
     - basics
     next:
     - confirmation

@@ -62,6 +62,7 @@ component extends="preside.system.base.EnhancedDataManagerBase" {
 	private void function preEditRecordAction( event, rc, prc, args={} ) {
 		_validateAggregateConfig( argumentCollection=arguments );
 		_validateRelatedDataConfig( argumentCollection=arguments );
+		_validateOneToManyConfig( argumentCollection=arguments );
 		_validateDisplayConfig( argumentCollection=arguments );
 		_serialiseDisplayConfig( argumentCollection=arguments );
 		_normaliseFormPlacement( argumentCollection=arguments );
@@ -593,6 +594,45 @@ component extends="preside.system.base.EnhancedDataManagerBase" {
 				formData.data_type      = resolved.dataType ?: "";
 				formData.batch_editable = false;
 			}
+		}
+	}
+
+	private void function _validateOneToManyConfig( event, rc, prc, args={} ) {
+		var formData         = args.formData         ?: {};
+		var validationResult = args.validationResult ?: "";
+		var kind             = prc.record.kind ?: ( formData.kind ?: "" );
+		var targetObject     = Len( Trim( formData.target_object ?: "" ) ) ? formData.target_object : ( prc.record.target_object ?: "" );
+
+		if ( kind != "one_to_many" || !IsObject( validationResult ) ) {
+			return;
+		}
+
+		if ( !customFieldsService.objectHasOneToManyCandidates( targetObject ) ) {
+			validationResult.addError( fieldName="related_object", message="customFields:validation.one_to_many.no.candidates" );
+			return;
+		}
+
+		var relatedObject   = Trim( formData.related_object   ?: "" );
+		var relationshipKey = Trim( formData.relationship_key ?: "" );
+
+		if ( !Len( relatedObject ) || !Len( relationshipKey ) ) {
+			if ( !Len( relatedObject ) ) {
+				validationResult.addError( fieldName="related_object", message="cms:validation.required.default" );
+			}
+			if ( !Len( relationshipKey ) ) {
+				validationResult.addError( fieldName="relationship_key", message="cms:validation.required.default" );
+			}
+			return;
+		}
+
+		if ( !customFieldsService.isEligibleOneToManyRelationshipKey(
+			  hostObject      = targetObject
+			, relatedObject   = relatedObject
+			, relationshipKey = relationshipKey
+		) ) {
+			validationResult.addError( fieldName="relationship_key", message="customFields:validation.one_to_many.invalid.key" );
+		} else {
+			formData.batch_editable = false;
 		}
 	}
 

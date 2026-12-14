@@ -2215,6 +2215,27 @@ component displayName="Preside Object Service" {
 	}
 
 	/**
+	 * Clears simple local caches used for SQL joins and relationship path
+	 * resolution for the given object (e.g. after a dynamic one-to-many alias update).
+	 */
+	public void function clearLocalRelationshipCaches( required string objectName ) {
+		var simpleCache = _getSimpleLocalCache();
+
+		for( var cacheKey in simpleCache ) {
+			if ( FindNoCase( arguments.objectName, cacheKey ) ) {
+				StructDelete( simpleCache, cacheKey );
+			}
+		}
+
+		variables._relationshipPathCalcCache = variables._relationshipPathCalcCache ?: {};
+		for( var pathKey in variables._relationshipPathCalcCache ) {
+			if ( FindNoCase( arguments.objectName, pathKey ) ) {
+				StructDelete( variables._relationshipPathCalcCache, pathKey );
+			}
+		}
+	}
+
+	/**
 	 * Returns whether or not the passed field exists on the passed object
 	 *
 	 * @objectName.hint Name of the object whose field you wish to check

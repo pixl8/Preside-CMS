@@ -688,15 +688,21 @@ component {
 		var properties = presideObjectService.getObjectProperties( arguments.objectName );
 
 		for( var propName in properties ) {
-			var rel = properties[ propName ].relationship ?: "";
-			if ( ListFindNoCase( "many-to-many,one-to-many", rel ) ) {
-				ArrayAppend( result, {
-					  id         = propName
-					, label      = $translatePropertyName( arguments.objectName, propName )
-					, relatedTo  = properties[ propName ].relatedTo ?: ""
-					, rel        = rel
-				} );
+			var prop = properties[ propName ];
+			var rel  = prop.relationship ?: "";
+			if ( !ListFindNoCase( "many-to-many,one-to-many", rel ) ) {
+				continue;
 			}
+			if ( !_isAggregateCompatibleOneToMany( objectName=arguments.objectName, propName=propName, prop=prop ) ) {
+				continue;
+			}
+
+			ArrayAppend( result, {
+				  id         = propName
+				, label      = $translatePropertyName( arguments.objectName, propName )
+				, relatedTo  = prop.relatedTo ?: ""
+				, rel        = rel
+			} );
 		}
 
 		return result;
@@ -704,6 +710,135 @@ component {
 
 	public boolean function objectHasAggregateRelationships( required string objectName ) {
 		return ArrayLen( listAggregateCandidateProperties( arguments.objectName ) ) > 0;
+	}
+
+	/**
+	 * Objects that have at least one eligible FK pointing at the host object.
+	 *
+	 * @autodoc true
+	 */
+	public array function listOneToManyCandidateObjects( required string hostObject ) {
+		var result = [];
+
+		if ( !Len( Trim( arguments.hostObject ) ) || !presideObjectService.objectExists( arguments.hostObject ) ) {
+			return result;
+		}
+
+		for( var objectName in presideObjectService.listObjects() ) {
+			if ( objectName == arguments.hostObject ) {
+				continue;
+			}
+			if ( !ArrayLen( listOneToManyRelationshipKeys( hostObject=arguments.hostObject, relatedObject=objectName ) ) ) {
+				continue;
+			}
+
+			ArrayAppend( result, {
+				  id    = objectName
+				, label = $translateResource( uri="preside-objects.#objectName#:title", defaultValue=objectName )
+			} );
+		}
+
+		ArraySort( result, function( a, b ){
+			return CompareNoCase( a.label, b.label );
+		} );
+
+		return result;
+	}
+
+	/**
+	 * Eligible FK properties on relatedObject that point at hostObject
+	 * (code many-to-one, or a single object_ref custom field).
+	 *
+	 * @autodoc true
+	 */
+	public array function listOneToManyRelationshipKeys( required string hostObject, required string relatedObject ) {
+		var result = [];
+
+		if ( !Len( Trim( arguments.hostObject ) ) || !Len( Trim( arguments.relatedObject ) ) ) {
+			return result;
+		}
+		if ( !presideObjectService.objectExists( arguments.hostObject ) || !presideObjectService.objectExists( arguments.relatedObject ) ) {
+			return result;
+		}
+
+		var properties = presideObjectService.getObjectProperties( arguments.relatedObject );
+
+		for( var propName in properties ) {
+			var prop = properties[ propName ];
+			if ( _isCodeManyToOneToHost( prop=prop, hostObject=arguments.hostObject ) ) {
+				ArrayAppend( result, {
+					  id    = propName
+					, label = $translatePropertyName( arguments.relatedObject, propName )
+					, type  = "many-to-one"
+				} );
+			}
+		}
+
+		if ( this.isObjectEnabled( arguments.relatedObject ) ) {
+			for( var field in this.listFields( objectName=arguments.relatedObject, kind="static", includeInactive=false ) ) {
+				if ( !_isObjectRefToHost( field=field, hostObject=arguments.hostObject ) ) {
+					continue;
+				}
+				if ( StructKeyExists( properties, field.key ) && ( properties[ field.key ].relationship ?: "" ) == "many-to-one" ) {
+					continue;
+				}
+
+				ArrayAppend( result, {
+					  id    = field.key
+					, label = this.getFieldListingLabel( field )
+					, type  = "object_ref"
+				} );
+			}
+		}
+
+		ArraySort( result, function( a, b ){
+			return CompareNoCase( a.label, b.label );
+		} );
+
+		return result;
+	}
+
+	public boolean function objectHasOneToManyCandidates( required string hostObject ) {
+		return ArrayLen( listOneToManyCandidateObjects( arguments.hostObject ) ) > 0;
+	}
+
+	public boolean function isEligibleOneToManyRelationshipKey(
+		  required string hostObject
+		, required string relatedObject
+		, required string relationshipKey
+	) {
+		if ( !Len( Trim( arguments.relationshipKey ) ) ) {
+			return false;
+		}
+
+		for( var candidate in listOneToManyRelationshipKeys( hostObject=arguments.hostObject, relatedObject=arguments.relatedObject ) ) {
+			if ( candidate.id == arguments.relationshipKey ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	public boolean function isRealManyToOneRelationshipKey(
+		  required string hostObject
+		, required string relatedObject
+		, required string relationshipKey
+	) {
+		if ( !Len( Trim( arguments.relatedObject ) ) || !Len( Trim( arguments.relationshipKey ) ) ) {
+			return false;
+		}
+		if ( !presideObjectService.objectExists( arguments.relatedObject ) ) {
+			return false;
+		}
+		if ( !presideObjectService.fieldExists( arguments.relatedObject, arguments.relationshipKey ) ) {
+			return false;
+		}
+
+		return _isCodeManyToOneToHost(
+			  prop       = presideObjectService.getObjectProperty( arguments.relatedObject, arguments.relationshipKey )
+			, hostObject = arguments.hostObject
+		);
 	}
 
 	public string function getRelatedObjectForAggregateProperty( required string objectName, required string propertyName ) {
@@ -1561,6 +1696,39 @@ component {
 		}
 
 		return "text";
+	}
+
+	private boolean function _isCodeManyToOneToHost( required struct prop, required string hostObject ) {
+		return LCase( arguments.prop.relationship ?: "none" ) == "many-to-one"
+			&& ( arguments.prop.relatedTo ?: "" ) == arguments.hostObject;
+	}
+
+	private boolean function _isObjectRefToHost( required struct field, required string hostObject ) {
+		return ( arguments.field.data_type ?: "" ) == "object_ref"
+			&& ( arguments.field.related_object ?: "" ) == arguments.hostObject
+			&& !$helpers.isTrue( arguments.field.related_multiple ?: "" );
+	}
+
+	private boolean function _isAggregateCompatibleOneToMany(
+		  required string objectName
+		, required string propName
+		, required struct prop
+	) {
+		if ( ( arguments.prop.relationship ?: "" ) != "one-to-many" ) {
+			return true;
+		}
+		if ( !$helpers.isTrue( arguments.prop.customField ?: "" ) || ( arguments.prop.customFieldKind ?: "" ) != "one_to_many" ) {
+			return true;
+		}
+
+		var relatedTo       = arguments.prop.relatedTo ?: "";
+		var relationshipKey = arguments.prop.relationshipKey ?: arguments.objectName;
+
+		return isRealManyToOneRelationshipKey(
+			  hostObject      = arguments.objectName
+			, relatedObject   = relatedTo
+			, relationshipKey = relationshipKey
+		);
 	}
 
 	private boolean function _storageReady() {
