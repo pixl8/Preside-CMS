@@ -103,6 +103,32 @@ component {
 
 	}
 
+	public array function listAvailableDataManagerObjects() {
+		var poService          = _getPresideObjectService();
+		var useSites           = $isFeatureEnabled( "sites" );
+		var activeSiteTemplate = useSites ? _getSiteService().getActiveSiteTemplate() : "";
+		var i18nPlugin         = _getI18nPlugin();
+		var objects            = [];
+
+		for( var objectName in poService.listObjects() ) {
+			var siteTemplates      = useSites ? poService.getObjectAttribute( objectName=objectName, attributeName="siteTemplates", defaultValue="*" ) : "";
+			var isInActiveTemplate = !useSites || siteTemplates == "*" || ListFindNoCase( siteTemplates, activeSiteTemplate );
+
+			if ( isInActiveTemplate && isObjectAvailableInDataManager( objectName ) && _userHasReadPermissionForObject( objectName ) ) {
+				ArrayAppend( objects, {
+					  id    = objectName
+					, title = i18nPlugin.translateResource( uri="preside-objects.#objectName#:title" )
+				} );
+			}
+		}
+
+		ArraySort( objects, function( obj1, obj2 ){
+			return obj1.title > obj2.title ? 1 : -1;
+		} );
+
+		return objects;
+	}
+
 	public boolean function isObjectAvailableInDataManager( required string objectName ) {
 		if ( objectIsIndexedInDatamanagerUi( arguments.objectName ) ) {
 			return true;
@@ -1028,6 +1054,22 @@ component {
 	}
 
 // PRIVATE HELPERS
+	private boolean function _userHasReadPermissionForObject( required string objectName ) {
+		var result = _getCustomizationService().runCustomization(
+			  objectName     = arguments.objectName
+			, action         = "checkPermission"
+			, defaultHandler = "admin.datamanager._checkPermissionDefault"
+			, args           = {
+				  key             = "read"
+				, object          = arguments.objectName
+				, throwOnError    = false
+				, checkOperations = true
+			  }
+		);
+
+		return $helpers.isTrue( result ?: "" );
+	}
+
 	private array function _listAlignedListingFields(
 		  required string  objectName
 		, required string  attributeName
