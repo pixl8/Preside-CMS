@@ -58,6 +58,139 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			} );
 		} );
 
+		describe( "listOneToManyRelationshipKeys()", function(){
+			it( "should include code many-to-one properties that point at the host", function(){
+				var svc = _getService();
+
+				variables.mockPoService.$( "objectExists" ).$args( "crm_organisation" ).$results( true );
+				variables.mockPoService.$( "objectExists" ).$args( "crm_contact" ).$results( true );
+				variables.mockPoService.$( "getObjectProperties" ).$args( "crm_contact" ).$results( {
+					organisation = { relationship="many-to-one", relatedTo="crm_organisation" }
+					, label      = { relationship="none" }
+				} );
+				variables.mockPoService.$( "getObjectAttribute" ).$args( "crm_contact", "customFieldsEnabled" ).$results( false );
+				svc.$( "$translatePropertyName", "Organisation" );
+
+				var keys = svc.listOneToManyRelationshipKeys( hostObject="crm_organisation", relatedObject="crm_contact" );
+
+				expect( ArrayLen( keys ) ).toBe( 1 );
+				expect( keys[ 1 ].id ).toBe( "organisation" );
+				expect( keys[ 1 ].type ).toBe( "many-to-one" );
+			} );
+
+			it( "should include single object_ref custom fields that point at the host", function(){
+				var svc = _getService();
+
+				variables.mockPoService.$( "objectExists" ).$args( "crm_organisation" ).$results( true );
+				variables.mockPoService.$( "objectExists" ).$args( "cobj_deal" ).$results( true );
+				variables.mockPoService.$( "getObjectProperties" ).$args( "cobj_deal" ).$results( {
+					label = { relationship="none" }
+				} );
+				variables.mockPoService.$( "getObjectAttribute" ).$args( "cobj_deal", "customFieldsEnabled" ).$results( true );
+				svc.$( "listFields" ).$args( objectName="cobj_deal", kind="static", includeInactive=false ).$results( [
+					{ key="organisation", data_type="object_ref", related_object="crm_organisation", related_multiple=false, label="Organisation" }
+					, { key="partners", data_type="object_ref", related_object="crm_organisation", related_multiple=true, label="Partners" }
+					, { key="owner", data_type="object_ref", related_object="security_user", related_multiple=false, label="Owner" }
+				] );
+				svc.$( "getFieldListingLabel", "Organisation" );
+
+				var keys = svc.listOneToManyRelationshipKeys( hostObject="crm_organisation", relatedObject="cobj_deal" );
+
+				expect( ArrayLen( keys ) ).toBe( 1 );
+				expect( keys[ 1 ].id ).toBe( "organisation" );
+				expect( keys[ 1 ].type ).toBe( "object_ref" );
+			} );
+		} );
+
+		describe( "objectHasOneToManyCandidates()", function(){
+			it( "should return true when another object has an eligible FK", function(){
+				var svc = _getService();
+
+				variables.mockPoService.$( "objectExists" ).$args( "crm_organisation" ).$results( true );
+				variables.mockPoService.$( "listObjects" ).$results( [ "crm_organisation", "crm_contact" ] );
+				svc.$( "listOneToManyRelationshipKeys" ).$args( hostObject="crm_organisation", relatedObject="crm_contact" ).$results( [
+					{ id="organisation", label="Organisation", type="many-to-one" }
+				] );
+				svc.$( "$translateResource", "Contacts" );
+
+				expect( svc.objectHasOneToManyCandidates( "crm_organisation" ) ).toBeTrue();
+			} );
+
+			it( "should return false when no objects point at the host", function(){
+				var svc = _getService();
+
+				variables.mockPoService.$( "objectExists" ).$args( "crm_organisation" ).$results( true );
+				variables.mockPoService.$( "listObjects" ).$results( [ "crm_organisation", "crm_contact" ] );
+				svc.$( "listOneToManyRelationshipKeys" ).$args( hostObject="crm_organisation", relatedObject="crm_contact" ).$results( [] );
+
+				expect( svc.objectHasOneToManyCandidates( "crm_organisation" ) ).toBeFalse();
+			} );
+		} );
+
+		describe( "isEligibleOneToManyRelationshipKey()", function(){
+			it( "should return true for a discovered candidate key", function(){
+				var svc = _getService();
+
+				svc.$( "listOneToManyRelationshipKeys" ).$args( hostObject="crm_organisation", relatedObject="crm_contact" ).$results( [
+					{ id="organisation", label="Organisation", type="many-to-one" }
+				] );
+
+				expect( svc.isEligibleOneToManyRelationshipKey(
+					  hostObject      = "crm_organisation"
+					, relatedObject   = "crm_contact"
+					, relationshipKey = "organisation"
+				) ).toBeTrue();
+			} );
+
+			it( "should return false for an unknown key", function(){
+				var svc = _getService();
+
+				svc.$( "listOneToManyRelationshipKeys" ).$args( hostObject="crm_organisation", relatedObject="crm_contact" ).$results( [
+					{ id="organisation", label="Organisation", type="many-to-one" }
+				] );
+
+				expect( svc.isEligibleOneToManyRelationshipKey(
+					  hostObject      = "crm_organisation"
+					, relatedObject   = "crm_contact"
+					, relationshipKey = "missing"
+				) ).toBeFalse();
+			} );
+		} );
+
+		describe( "listAggregateCandidateProperties()", function(){
+			it( "should exclude object_ref-backed custom one-to-many properties", function(){
+				var svc = _getService();
+
+				variables.mockPoService.$( "objectExists" ).$args( "crm_organisation" ).$results( true );
+				variables.mockPoService.$( "getObjectProperties" ).$args( "crm_organisation" ).$results( {
+					code_contacts = { relationship="one-to-many", relatedTo="crm_contact", relationshipKey="organisation" }
+					, cf_deals    = {
+						  relationship       = "one-to-many"
+						, relatedTo          = "cobj_deal"
+						, relationshipKey    = "organisation"
+						, customField        = true
+						, customFieldKind    = "one_to_many"
+					}
+				} );
+				svc.$( "isRealManyToOneRelationshipKey" ).$args(
+					  hostObject      = "crm_organisation"
+					, relatedObject   = "crm_contact"
+					, relationshipKey = "organisation"
+				).$results( true );
+				svc.$( "isRealManyToOneRelationshipKey" ).$args(
+					  hostObject      = "crm_organisation"
+					, relatedObject   = "cobj_deal"
+					, relationshipKey = "organisation"
+				).$results( false );
+				svc.$( "$translatePropertyName", "Contacts" );
+
+				var candidates = svc.listAggregateCandidateProperties( "crm_organisation" );
+
+				expect( ArrayLen( candidates ) ).toBe( 1 );
+				expect( candidates[ 1 ].id ).toBe( "code_contacts" );
+			} );
+		} );
+
 		describe( "objectHasRelatedDataRelationships()", function(){
 			it( "should return true when the object has a many-to-one property", function(){
 				var svc = _getService();

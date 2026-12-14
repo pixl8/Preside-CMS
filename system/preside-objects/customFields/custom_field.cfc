@@ -36,6 +36,7 @@ component displayname="Custom field" extends="preside.system.base.SystemPresideO
 	property name="type_config" type="string" dbtype="text" required=false autofilter=false adminRenderer="none";
 	property name="related_object" type="string" dbtype="varchar" maxlength=100 required=false control="dataManagerObjectPicker";
 	property name="related_multiple" type="boolean" dbtype="boolean" required=false default=false renderer="boolean";
+	property name="relationship_key" type="string" dbtype="varchar" maxlength=100 required=false control="customFieldOneToManyRelationshipKey";
 	property name="conditional_label_mode" type="string" dbtype="varchar" maxlength=20 required=false default="single" enum="customFieldConditionalLabelMode";
 
 	property name="aggregate_property"       type="string" dbtype="varchar" maxlength=100 required=false control="customFieldAggregateProperty";

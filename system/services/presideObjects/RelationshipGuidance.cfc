@@ -358,6 +358,30 @@ component singleton=true presideservice=true {
 		return {};
 	}
 
+	/**
+	 * Updates the join alias for an existing inverse one-to-many entry
+	 * registered from a child's many-to-one. Used when a parent one-to-many
+	 * property is injected after startup.
+	 */
+	public boolean function setOneToManyJoinAlias(
+		  required string oneObjectName
+		, required string manyObjectName
+		, required string fkName
+		, required string alias
+	) {
+		var relationships = _getRelationships();
+		var joins         = ( relationships[ arguments.oneObjectName ] ?: {} )[ arguments.manyObjectName ] ?: [];
+
+		for( var i=1; i<=ArrayLen( joins ); i++ ) {
+			if ( ( joins[ i ].type ?: "" ) == "one-to-many" && ( joins[ i ].fk ?: "" ) == arguments.fkName ) {
+				joins[ i ].alias = arguments.alias;
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	public string function resolveRelationshipPathToTargetObject( required string sourceObject, required string relationshipPath ) {
 		var pathPieces    = ListToArray( arguments.relationshipPath, "$" );
 		var currentSource = arguments.sourceObject;

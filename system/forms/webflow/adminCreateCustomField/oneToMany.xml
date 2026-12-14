@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form i18nBaseUri="preside-objects.custom_field:">
+	<tab id="default">
+		<fieldset id="oneToMany" sortorder="10">
+			<field name="target_object"    control="hidden" />
+			<field name="related_object"   control="customFieldOneToManyRelatedObject" required="true" filterBy="target_object" filterByField="target_object" help="preside-objects.custom_field:field.related_object.one_to_many.help" />
+			<field name="relationship_key" control="customFieldOneToManyRelationshipKey" required="true" filterBy="target_object,related_object" filterByField="target_object,related_object" disabledIfUnfiltered="true" />
+		</fieldset>
+	</tab>
+</form>

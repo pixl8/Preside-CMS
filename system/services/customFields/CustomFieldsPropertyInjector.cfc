@@ -13,6 +13,7 @@ component {
 	property name="customFieldsValueTableService"                 inject="delayedInjector:customFieldsValueTableService";
 	property name="customFieldTypesService"                       inject="delayedInjector:customFieldTypesService";
 	property name="adminDataViewsService"                         inject="delayedInjector:adminDataViewsService";
+	property name="relationshipGuidance"                          inject="delayedInjector:relationshipGuidance";
 	property name="rulesEngineExpressionService"                  inject="delayedInjector:rulesEngineExpressionService";
 	property name="rulesEngineFilterService"                      inject="delayedInjector:rulesEngineFilterService";
 	property name="rulesEngineFilterExpressionsJsHandler"         inject="delayedInjector:rulesEngineFilterExpressionsJsHandler";
@@ -49,7 +50,11 @@ component {
 			}
 		}
 
-		_removeInjectedProperties( properties, propertyNames );
+		_removeInjectedProperties(
+			  properties    = properties
+			, propertyNames = propertyNames
+			, objectName    = arguments.objectName
+		);
 
 		var fields = [];
 		try {
@@ -68,10 +73,19 @@ component {
 				, objectName = arguments.objectName
 			);
 			ArrayAppend( propertyNames, field.key );
+			_syncOneToManyJoinAlias(
+				  objectName = arguments.objectName
+				, field      = field
+				, alias      = field.key
+			);
 		}
 
 		presideObjectService.setObjectAttribute( arguments.objectName, "propertyNames", propertyNames );
 		presideObjectService.setObjectAttribute( arguments.objectName, "formulaFieldList", _calculateFormulaFieldList( properties ) );
+
+		try {
+			presideObjectService.clearLocalRelationshipCaches( arguments.objectName );
+		} catch ( any e ) {}
 
 		if ( $isFeatureEnabled( "admin" ) ) {
 			try {
@@ -166,7 +180,6 @@ component {
 		var isCustomObject = Left( arguments.objectName, 5 ) == "cobj_";
 		var definition     = {
 			  name                   = field.key
-			, formula                = buildFormula( field=field, objectName=arguments.objectName )
 			, dbtype                 = "none"
 			, control                = "none"
 			, required               = false
@@ -184,6 +197,21 @@ component {
 			, adminViewGroup         = isCustomObject ? "default" : "customFields"
 			, sortOrder              = isCustomObject ? ( 1000000000 + Val( field.sort_order ?: 0 ) ) : Val( field.sort_order ?: 0 )
 		};
+
+		if ( kind == "one_to_many" ) {
+			definition.relationship    = "one-to-many";
+			definition.relatedto       = Trim( field.related_object ?: "" );
+			definition.relationshipKey = Trim( field.relationship_key ?: "" );
+			definition.type            = "string";
+			definition.autofilter      = $helpers.isTrue( field.filterable ?: true );
+			definition.adminRenderer   = "none";
+			definition.datamanagerUserColumn = $helpers.isTrue( field.show_in_listing ?: false );
+			definition.excludeDataExport     = !$helpers.isTrue( field.data_exportable ?: false );
+
+			return definition;
+		}
+
+		definition.formula = buildFormula( field=field, objectName=arguments.objectName );
 
 		if ( kind == "static" ) {
 			var dataType                   = field.data_type ?: "text";
@@ -261,6 +289,8 @@ component {
 		var kind = arguments.field.kind ?: "static";
 
 		switch( kind ) {
+			case "one_to_many":
+				return "";
 			case "aggregate":
 				return _buildAggregateFormula( argumentCollection=arguments );
 			case "related_data":
@@ -514,7 +544,11 @@ component {
 		return "concat( #_sqlFieldId( arguments.field.id )#, '.', ${prefix}#idField# )";
 	}
 
-	private void function _removeInjectedProperties( required struct properties, required array propertyNames ) {
+	private void function _removeInjectedProperties(
+		  required struct properties
+		, required array  propertyNames
+		, required string objectName
+	) {
 		var toRemove = [];
 
 		for( var propName in arguments.properties ) {
@@ -524,9 +558,71 @@ component {
 		}
 
 		for( var propName in toRemove ) {
+			_clearOneToManyJoinAlias(
+				  objectName = arguments.objectName
+				, prop       = arguments.properties[ propName ]
+			);
 			StructDelete( arguments.properties, propName );
 			ArrayDelete( arguments.propertyNames, propName );
 		}
+	}
+
+	private void function _syncOneToManyJoinAlias( required string objectName, required struct field, required string alias ) {
+		if ( ( arguments.field.kind ?: "" ) != "one_to_many" ) {
+			return;
+		}
+
+		var relatedObject   = Trim( arguments.field.related_object   ?: "" );
+		var relationshipKey = Trim( arguments.field.relationship_key ?: "" );
+
+		if ( !Len( relatedObject ) || !Len( relationshipKey ) ) {
+			return;
+		}
+		if ( !customFieldsService.isRealManyToOneRelationshipKey(
+			  hostObject      = arguments.objectName
+			, relatedObject   = relatedObject
+			, relationshipKey = relationshipKey
+		) ) {
+			return;
+		}
+
+		try {
+			relationshipGuidance.setOneToManyJoinAlias(
+				  oneObjectName  = arguments.objectName
+				, manyObjectName = relatedObject
+				, fkName         = relationshipKey
+				, alias          = arguments.alias
+			);
+		} catch ( any e ) {}
+	}
+
+	private void function _clearOneToManyJoinAlias( required string objectName, required struct prop ) {
+		if ( ( arguments.prop.customFieldKind ?: "" ) != "one_to_many" ) {
+			return;
+		}
+
+		var relatedObject   = Trim( arguments.prop.relatedto ?: ( arguments.prop.relatedTo ?: "" ) );
+		var relationshipKey = Trim( arguments.prop.relationshipKey ?: "" );
+
+		if ( !Len( relatedObject ) || !Len( relationshipKey ) ) {
+			return;
+		}
+		if ( !customFieldsService.isRealManyToOneRelationshipKey(
+			  hostObject      = arguments.objectName
+			, relatedObject   = relatedObject
+			, relationshipKey = relationshipKey
+		) ) {
+			return;
+		}
+
+		try {
+			relationshipGuidance.setOneToManyJoinAlias(
+				  oneObjectName  = arguments.objectName
+				, manyObjectName = relatedObject
+				, fkName         = relationshipKey
+				, alias          = ""
+			);
+		} catch ( any e ) {}
 	}
 
 	private string function _calculateFormulaFieldList( required struct properties ) {
