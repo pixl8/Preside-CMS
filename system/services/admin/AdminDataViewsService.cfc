@@ -42,6 +42,9 @@ component {
 		,          any    value    = ""
 		,          string renderer = getRendererForField( objectName=arguments.objectName, propertyName=arguments.propertyName )
 	) {
+		if ( !Len( Trim( arguments.renderer ) ) || arguments.renderer == "none" ) {
+			return "";
+		}
 
 		return _getContentRendererService().render(
 			  renderer = arguments.renderer
