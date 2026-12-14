@@ -774,8 +774,8 @@ component {
 			}
 		}
 
-		if ( isObjectEnabled( arguments.relatedObject ) ) {
-			for( var field in listFields( objectName=arguments.relatedObject, kind="static", includeInactive=false ) ) {
+		if ( this.isObjectEnabled( arguments.relatedObject ) ) {
+			for( var field in this.listFields( objectName=arguments.relatedObject, kind="static", includeInactive=false ) ) {
 				if ( !_isObjectRefToHost( field=field, hostObject=arguments.hostObject ) ) {
 					continue;
 				}
@@ -785,7 +785,7 @@ component {
 
 				ArrayAppend( result, {
 					  id    = field.key
-					, label = getFieldListingLabel( field )
+					, label = this.getFieldListingLabel( field )
 					, type  = "object_ref"
 				} );
 			}

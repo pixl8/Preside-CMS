@@ -81,18 +81,21 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			it( "should include single object_ref custom fields that point at the host", function(){
 				var svc = _getService();
 
-				variables.mockPoService.$( "objectExists" ).$args( "crm_organisation" ).$results( true );
-				variables.mockPoService.$( "objectExists" ).$args( "cobj_deal" ).$results( true );
+				variables.mockPoService.$( "objectExists", true );
 				variables.mockPoService.$( "getObjectProperties" ).$args( "cobj_deal" ).$results( {
 					label = { relationship="none" }
 				} );
-				variables.mockPoService.$( "getObjectAttribute" ).$args( "cobj_deal", "customFieldsEnabled" ).$results( true );
-				svc.$( "listFields" ).$args( objectName="cobj_deal", kind="static", includeInactive=false ).$results( [
-					{ key="organisation", data_type="object_ref", related_object="crm_organisation", related_multiple=false, label="Organisation" }
-					, { key="partners", data_type="object_ref", related_object="crm_organisation", related_multiple=true, label="Partners" }
-					, { key="owner", data_type="object_ref", related_object="security_user", related_multiple=false, label="Owner" }
-				] );
-				svc.$( "getFieldListingLabel", "Organisation" );
+				svc.$( "isObjectEnabled" ).$callback( function(){ return true; } );
+				svc.$( "listFields" ).$callback( function(){
+					return [
+						{ key="organisation", data_type="object_ref", related_object="crm_organisation", related_multiple=false, label="Organisation" }
+						, { key="partners", data_type="object_ref", related_object="crm_organisation", related_multiple=true, label="Partners" }
+						, { key="owner", data_type="object_ref", related_object="security_user", related_multiple=false, label="Owner" }
+					];
+				} );
+				svc.$( "getFieldListingLabel" ).$callback( function( required struct field ){
+					return arguments.field.label ?: arguments.field.key;
+				} );
 
 				var keys = svc.listOneToManyRelationshipKeys( hostObject="crm_organisation", relatedObject="cobj_deal" );
 
