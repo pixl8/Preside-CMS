@@ -13,7 +13,6 @@ component {
 	property name="customFieldsValueTableService"                 inject="delayedInjector:customFieldsValueTableService";
 	property name="customFieldTypesService"                       inject="delayedInjector:customFieldTypesService";
 	property name="adminDataViewsService"                         inject="delayedInjector:adminDataViewsService";
-	property name="contentRendererService"                        inject="delayedInjector:contentRendererService";
 	property name="relationshipGuidance"                          inject="delayedInjector:relationshipGuidance";
 	property name="rulesEngineExpressionService"                  inject="delayedInjector:rulesEngineExpressionService";
 	property name="rulesEngineFilterService"                      inject="delayedInjector:rulesEngineFilterService";
@@ -91,9 +90,6 @@ component {
 		if ( $isFeatureEnabled( "admin" ) ) {
 			try {
 				adminDataViewsService.clearCache();
-			} catch ( any e ) {}
-			try {
-				contentRendererService.clearCache();
 			} catch ( any e ) {}
 		}
 		if ( $isFeatureEnabled( "rulesEngine" ) ) {

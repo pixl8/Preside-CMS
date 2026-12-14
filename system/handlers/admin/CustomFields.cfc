@@ -27,6 +27,29 @@ component extends="preside.system.base.AdminHandler" {
 		event.renderData( type="json", data=rendered );
 	}
 
+	public void function fetchOneToManyRelationshipKeys( event, rc, prc ) {
+		_checkManagePermission( argumentCollection=arguments );
+
+		var targetObject  = Trim( rc.target_object  ?: "" );
+		var relatedObject = Trim( rc.related_object ?: "" );
+		var searchQuery   = LCase( Trim( rc.q ?: "" ) );
+		var rendered      = [];
+
+		if ( Len( targetObject ) && Len( relatedObject ) ) {
+			for( var candidate in customFieldsService.listOneToManyRelationshipKeys(
+				  hostObject    = targetObject
+				, relatedObject = relatedObject
+			) ) {
+				if ( Len( searchQuery ) && !Find( searchQuery, LCase( candidate.label ?: "" ) ) && !Find( searchQuery, LCase( candidate.id ?: "" ) ) ) {
+					continue;
+				}
+				ArrayAppend( rendered, { text=candidate.label, value=candidate.id } );
+			}
+		}
+
+		event.renderData( type="json", data=rendered );
+	}
+
 	public void function fetchRelatedDataTreeNodes( event, rc, prc ) {
 		_checkManagePermission( argumentCollection=arguments );
 
