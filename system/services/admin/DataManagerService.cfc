@@ -117,13 +117,13 @@ component {
 			if ( isInActiveTemplate && isObjectAvailableInDataManager( objectName ) && _userHasReadPermissionForObject( objectName ) ) {
 				ArrayAppend( objects, {
 					  id    = objectName
-					, title = i18nPlugin.translateResource( uri="preside-objects.#objectName#:title" )
+					, title = i18nPlugin.translateObjectName( objectName, true )
 				} );
 			}
 		}
 
 		ArraySort( objects, function( obj1, obj2 ){
-			return obj1.title > obj2.title ? 1 : -1;
+			return CompareNoCase( obj1.title, obj2.title );
 		} );
 
 		return objects;

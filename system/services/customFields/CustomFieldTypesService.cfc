@@ -130,7 +130,49 @@ component {
 			return "";
 		}
 
-		return SerializeJson( getDisplayConfig( dataType=arguments.dataType, typeConfig=arguments.formData ) );
+		var formData = Duplicate( arguments.formData );
+
+		if ( getDisplayGroup( arguments.dataType ) == "number" ) {
+			formData.useGrouping = IsBoolean( formData.useGrouping ?: "" ) && formData.useGrouping;
+		}
+
+		return SerializeJson( getDisplayConfig( dataType=arguments.dataType, typeConfig=formData ) );
+	}
+
+	public string function getKindDisplayGroup( required string kind ) {
+		switch( arguments.kind ) {
+			case "one_to_many":
+				return "oneToMany";
+		}
+
+		return "";
+	}
+
+	public struct function getKindDisplayConfig( required string kind, any typeConfig="" ) {
+		var defaults = _getKindDisplayDefaults( arguments.kind );
+
+		if ( StructIsEmpty( defaults ) ) {
+			return {};
+		}
+
+		var stored = _deserializeTypeConfig( arguments.typeConfig );
+		var config = Duplicate( defaults );
+
+		for( var setting in defaults ) {
+			if ( StructKeyExists( stored, setting ) ) {
+				config[ setting ] = stored[ setting ];
+			}
+		}
+
+		return _normaliseKindDisplayConfig( arguments.kind, config, defaults );
+	}
+
+	public string function buildKindTypeConfig( required string kind, required struct formData ) {
+		if ( StructIsEmpty( _getKindDisplayDefaults( arguments.kind ) ) ) {
+			return "";
+		}
+
+		return SerializeJson( getKindDisplayConfig( kind=arguments.kind, typeConfig=arguments.formData ) );
 	}
 
 	public numeric function getMaxDecimalPlaces() {
@@ -208,6 +250,48 @@ component {
 		}
 
 		return {};
+	}
+
+	private struct function _getKindDisplayDefaults( required string kind ) {
+		switch( getKindDisplayGroup( arguments.kind ) ) {
+			case "oneToMany":
+				return { related_grid_fields="" };
+		}
+
+		return {};
+	}
+
+	private struct function _normaliseKindDisplayConfig( required string kind, required struct config, required struct defaults ) {
+		var config = arguments.config;
+
+		switch( getKindDisplayGroup( arguments.kind ) ) {
+			case "oneToMany":
+				config.related_grid_fields = _cleanRelatedGridFields( config.related_grid_fields ?: "" );
+			break;
+		}
+
+		return config;
+	}
+
+	private string function _cleanRelatedGridFields( required any value ) {
+		var fields = [];
+
+		if ( IsArray( arguments.value ) ) {
+			fields = arguments.value;
+		} else if ( IsSimpleValue( arguments.value ?: "" ) ) {
+			fields = ListToArray( arguments.value );
+		}
+
+		var cleaned = [];
+
+		for( var field in fields ) {
+			field = Trim( ToString( field ?: "" ) );
+			if ( Len( field ) && ReFindNoCase( "^[a-z_][a-z0-9_]*$", field ) ) {
+				ArrayAppend( cleaned, field );
+			}
+		}
+
+		return ArrayToList( cleaned );
 	}
 
 	private struct function _normaliseDisplayConfig( required string dataType, required struct config, required struct defaults ) {

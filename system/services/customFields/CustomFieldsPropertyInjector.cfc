@@ -204,9 +204,17 @@ component {
 			definition.relationshipKey = Trim( field.relationship_key ?: "" );
 			definition.type            = "string";
 			definition.autofilter      = $helpers.isTrue( field.filterable ?: true );
-			definition.adminRenderer   = "none";
 			definition.datamanagerUserColumn = $helpers.isTrue( field.show_in_listing ?: false );
 			definition.excludeDataExport     = !$helpers.isTrue( field.data_exportable ?: false );
+			definition.adminRenderer         = "customFieldOneToMany";
+
+			var displayConfig = customFieldTypesService.getKindDisplayConfig(
+				  kind       = "one_to_many"
+				, typeConfig = field.type_config ?: ""
+			);
+			if ( Len( Trim( displayConfig.related_grid_fields ?: "" ) ) ) {
+				definition.relatedGridFields = displayConfig.related_grid_fields;
+			}
 
 			return definition;
 		}

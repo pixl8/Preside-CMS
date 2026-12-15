@@ -160,6 +160,70 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			} );
 		} );
 
+		describe( "getExtraFiltersForOneToManyRelatedRecords()", function(){
+			it( "should match related records through the object_ref value table", function(){
+				var svc = _getService();
+
+				svc.$( "listFields" ).$args(
+					  objectName       = "cobj_deal"
+					, kind             = "static"
+					, includeInactive  = true
+				).$results( [
+					{ id=44, key="organisation_ref", data_type="object_ref" }
+				] );
+				variables.mockValueTables.$( "getValueObjectName" ).$args( "cobj_deal" ).$results( "_cfv_custom_object_record" );
+				variables.mockPoService.$( "getObjectAttribute" ).$args(
+					  objectName    = "_cfv_custom_object_record"
+					, attributeName = "tableName"
+					, defaultValue  = ""
+				).$results( "_cfv_custom_object_record" );
+				variables.mockPoService.$( "getIdField" ).$args( "cobj_deal" ).$results( "id" );
+				variables.mockTypesService.$( "getTypedColumn" ).$args( "object_ref" ).$results( "shorttext_value" );
+
+				var filters = svc.getExtraFiltersForOneToManyRelatedRecords(
+					  relatedObject   = "cobj_deal"
+					, relationshipKey = "organisation_ref"
+					, hostRecordId    = "host-1"
+				);
+
+				expect( ArrayLen( filters ) ).toBe( 1 );
+				expect( filters[ 1 ].filter ).toInclude( "exists" );
+				expect( filters[ 1 ].filter ).toInclude( "_cfv_custom_object_record" );
+				expect( filters[ 1 ].filter ).toInclude( "otm_cfv.record = cobj_deal.id" );
+				expect( filters[ 1 ].filter ).toInclude( "otm_cfv.shorttext_value = :otmHostId" );
+				expect( filters[ 1 ].filterParams.otmFieldId.value ).toBe( "44" );
+				expect( filters[ 1 ].filterParams.otmHostId.value ).toBe( "host-1" );
+			} );
+
+			it( "should return a no-match filter when the relationship key is not an object_ref field", function(){
+				var svc = _getService();
+
+				svc.$( "listFields" ).$results( [] );
+
+				expect( svc.getExtraFiltersForOneToManyRelatedRecords(
+					  relatedObject   = "cobj_deal"
+					, relationshipKey = "missing"
+					, hostRecordId    = "host-1"
+				)[ 1 ].filter ).toBe( "1=0" );
+			} );
+
+			it( "should return a no-match filter when the host record id or relationship key is missing", function(){
+				var svc = _getService();
+
+				expect( svc.getExtraFiltersForOneToManyRelatedRecords(
+					  relatedObject   = "cobj_deal"
+					, relationshipKey = "organisation_ref"
+					, hostRecordId    = ""
+				)[ 1 ].filter ).toBe( "1=0" );
+
+				expect( svc.getExtraFiltersForOneToManyRelatedRecords(
+					  relatedObject   = "cobj_deal"
+					, relationshipKey = ""
+					, hostRecordId    = "host-1"
+				)[ 1 ].filter ).toBe( "1=0" );
+			} );
+		} );
+
 		describe( "listAggregateCandidateProperties()", function(){
 			it( "should exclude object_ref-backed custom one-to-many properties", function(){
 				var svc = _getService();

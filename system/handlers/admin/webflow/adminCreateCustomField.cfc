@@ -52,7 +52,7 @@ component {
 			arguments.persistData.conditional_label_mode = "";
 		}
 
-		arguments.persistData.has_display_options = Len( _getDisplayFormName( arguments.persistData ) ) ? "yes" : "no";
+		arguments.persistData.has_display_options = ( ( arguments.persistData.kind ?: "" ) == "static" && Len( _getDisplayFormName( arguments.persistData ) ) ) ? "yes" : "no";
 
 		runEvent(
 			  event          = "admin.datamanager.custom_field._validateFieldKey"
@@ -79,13 +79,22 @@ component {
 	}
 
 	private string function display( event, rc, prc, args={}, wfInstance ) {
-		var state = arguments.wfInstance.getState();
+		var state     = arguments.wfInstance.getState();
+		var savedData = {};
+
+		prc.record = state;
+
+		if ( ( state.kind ?: "" ) == "one_to_many" ) {
+			savedData = customFieldTypesService.getKindDisplayConfig( kind="one_to_many", typeConfig=state );
+		} else {
+			savedData = customFieldTypesService.getDisplayConfig( dataType=state.data_type ?: "", typeConfig=state );
+		}
 
 		return renderForm(
 			  formName         = _getDisplayFormName( state )
 			, context          = "admin"
 			, formId           = "webflow-adminCreateCustomField-#( args.instanceRef ?: "" )#-display"
-			, savedData        = customFieldTypesService.getDisplayConfig( dataType=state.data_type ?: "", typeConfig=state )
+			, savedData        = savedData
 			, validationResult = rc.validationResult ?: ""
 		);
 	}
@@ -149,6 +158,10 @@ component {
 			, prePostExempt  = true
 			, eventArguments = { args={ formData=arguments.persistData, validationResult=arguments.validationResult } }
 		);
+
+		if ( arguments.validationResult.validated() ) {
+			arguments.persistData.has_display_options = "yes";
+		}
 
 		return arguments.validationResult.validated();
 	}
@@ -360,12 +373,16 @@ component {
 			data.related_object   = Trim( merged.related_object   ?: "" );
 			data.relationship_key = Trim( merged.relationship_key ?: "" );
 			data.batch_editable   = false;
+			data.type_config      = customFieldTypesService.buildKindTypeConfig( kind="one_to_many", formData=merged );
 		}
 
 		return data;
 	}
 
 	private string function _getDisplayFormName( required struct state ) {
+		if ( ( arguments.state.kind ?: "" ) == "one_to_many" ) {
+			return "custom-field-display.oneToMany";
+		}
 		if ( ( arguments.state.kind ?: "" ) != "static" ) {
 			return "";
 		}

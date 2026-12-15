@@ -10,6 +10,7 @@ component extends="preside.system.base.adminHandler" {
 	property name="dataExportService"       inject="featureInjector:dataExport:dataExportService";
 	property name="adhocTaskManagerService" inject="featureInjector:adhocTasks:adhocTaskManagerService";
 	property name="customizationService"    inject="featureInjector:admin:dataManagerCustomizationService";
+	property name="customFieldsService"     inject="featureInjector:customFields:customFieldsService";
 
 
 	/**
@@ -218,6 +219,37 @@ component extends="preside.system.base.adminHandler" {
 	}
 
 	/**
+	 * Viewlet for rendering related records of an object_ref-backed
+	 * custom one-to-many field (no real FK join on the host object).
+	 *
+	 */
+	private string function customFieldOneToManyDatatable( event, rc, prc, args={} ) {
+		var objectName    = args.objectName   ?: "";
+		var propertyName  = args.propertyName ?: "";
+		var queryString   = "objectName=#args.objectName#&propertyName=#args.propertyName#&recordId=#args.recordId#";
+		var datasourceUrl = event.buildAdminLink( linkto="dataHelpers.getRecordsForCustomFieldOneToManyDatatable", queryString=queryString );
+		var relatedObject = presideObjectService.getObjectPropertyAttribute( objectName=objectName, propertyName=propertyName, attributeName="relatedTo" );
+		var gridFields    = adminDataViewsService.listGridFieldsForRelationshipPropertyTable( objectName, propertyName );
+
+		return renderView( view=getObjectDataTableView(), args={
+			  objectName               = relatedObject
+			, gridFields               = gridFields
+			, dataSourceUrl            = dataSourceUrl
+			, id                       = "related-object-datatable-#objectName#-#propertyName#-" & CreateUUId()
+			, compact                  = true
+			, useMultiActions          = false
+			, isMultilingual           = false
+			, draftsEnabled            = false
+			, allowSearch              = true
+			, allowFilter              = false
+			, allowDataExport          = false
+			, noRecordTableHide        = presideObjectService.getObjectPropertyAttribute( objectName=objectName, propertyName=propertyName, attributeName="showNoValue", defaultValue=true )
+			, noRecordTableHideMessage = _renderNoValue( objectName=objectName, propertyName=propertyName, propertyValue="" )
+			, objectTitlePlural        = translatePropertyName( objectName, propertyName )
+		} );
+	}
+
+	/**
 	 * Ajax event for returning records to populate the relatedRecordsDatatable
 	 *
 	 */
@@ -252,6 +284,42 @@ component extends="preside.system.base.adminHandler" {
 				, joinToColumn   = relatedIdField
 			} ]
 		} );
+
+		prc.viewRecordLink = event.buildAdminLink( objectName=relatedObject, recordId="{id}" );
+
+		runEvent(
+			  event          = "admin.DataManager._getObjectRecordsForAjaxDataTables"
+			, prePostExempt  = true
+			, private        = true
+			, eventArguments = {
+				  object          = relatedObject
+				, gridFields      = gridFields
+				, extraFilters    = extraFilters
+				, useMultiActions = false
+				, isMultilingual  = false
+				, draftsEnabled   = false
+				, useCache        = false
+				, actionsView     = "admin.dataHelpers.relatedRecordTableActions"
+			}
+		);
+	}
+
+	/**
+	 * Ajax event for object_ref-backed custom one-to-many related records.
+	 *
+	 */
+	public void function getRecordsForCustomFieldOneToManyDatatable( event, rc, prc ) {
+		var objectName      = rc.objectName   ?: "";
+		var propertyName    = rc.propertyName ?: "";
+		var recordId        = rc.recordId     ?: "";
+		var gridFields      = adminDataViewsService.listGridFieldsForRelationshipPropertyTable( objectName, propertyName ).toList();
+		var relatedObject   = presideObjectService.getObjectPropertyAttribute( objectName=objectName, propertyName=propertyName, attributeName="relatedTo" );
+		var relationshipKey = presideObjectService.getObjectPropertyAttribute( objectName=objectName, propertyName=propertyName, attributeName="relationshipKey" );
+		var extraFilters    = customFieldsService.getExtraFiltersForOneToManyRelatedRecords(
+			  relatedObject   = relatedObject
+			, relationshipKey = relationshipKey
+			, hostRecordId    = recordId
+		);
 
 		prc.viewRecordLink = event.buildAdminLink( objectName=relatedObject, recordId="{id}" );
 

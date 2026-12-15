@@ -119,10 +119,17 @@ component extends="preside.system.base.EnhancedDataManagerBase" {
 		var hint     = "";
 
 		if ( IsStruct( args.record ?: "" ) && Len( _getDisplayFormName( kind, dataType ) ) ) {
-			StructAppend( args.record, customFieldTypesService.getDisplayConfig(
-				  dataType   = dataType
-				, typeConfig = record.type_config ?: ""
-			) );
+			if ( kind == "one_to_many" ) {
+				StructAppend( args.record, customFieldTypesService.getKindDisplayConfig(
+					  kind       = kind
+					, typeConfig = record.type_config ?: ""
+				) );
+			} else {
+				StructAppend( args.record, customFieldTypesService.getDisplayConfig(
+					  dataType   = dataType
+					, typeConfig = record.type_config ?: ""
+				) );
+			}
 		}
 
 		if ( Len( Trim( kind ) ) ) {
@@ -638,18 +645,27 @@ component extends="preside.system.base.EnhancedDataManagerBase" {
 
 	private void function _serialiseDisplayConfig( event, rc, prc, args={} ) {
 		var record      = _getViewRecord( argumentCollection=arguments );
+		var kind        = record.kind ?: "";
 		var dataType    = record.data_type ?: "";
-		var displayForm = _getDisplayFormName( record.kind ?: "", dataType );
+		var displayForm = _getDisplayFormName( kind, dataType );
 
 		if ( !Len( displayForm ) ) {
 			return;
 		}
 
 		args.formData = args.formData ?: {};
-		args.formData.type_config = customFieldTypesService.buildTypeConfig(
-			  dataType = dataType
-			, formData = event.getCollectionForForm( displayForm )
-		);
+
+		if ( kind == "one_to_many" ) {
+			args.formData.type_config = customFieldTypesService.buildKindTypeConfig(
+				  kind     = kind
+				, formData = event.getCollectionForForm( displayForm )
+			);
+		} else {
+			args.formData.type_config = customFieldTypesService.buildTypeConfig(
+				  dataType = dataType
+				, formData = event.getCollectionForForm( displayForm )
+			);
+		}
 	}
 
 	private void function _validateDisplayConfig( event, rc, prc, args={} ) {
@@ -684,6 +700,9 @@ component extends="preside.system.base.EnhancedDataManagerBase" {
 	}
 
 	private string function _getDisplayFormName( required string kind, required string dataType ) {
+		if ( arguments.kind == "one_to_many" ) {
+			return "custom-field-display.oneToMany";
+		}
 		if ( arguments.kind != "static" ) {
 			return "";
 		}
