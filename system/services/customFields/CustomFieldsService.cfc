@@ -856,8 +856,38 @@ component {
 			return [ { filter="1=0" } ];
 		}
 
+		var fieldId = "";
+
+		for( var field in this.listFields( objectName=arguments.relatedObject, kind="static", includeInactive=true ) ) {
+			if ( ( field.key ?: "" ) == arguments.relationshipKey && ( field.data_type ?: "" ) == "object_ref" ) {
+				fieldId = ToString( field.id ?: "" );
+				break;
+			}
+		}
+
+		if ( !Len( fieldId ) ) {
+			return [ { filter="1=0" } ];
+		}
+
+		var valueObject = customFieldsValueTableService.getValueObjectName( arguments.relatedObject );
+		var valueTable  = presideObjectService.getObjectAttribute(
+			  objectName    = valueObject
+			, attributeName = "tableName"
+			, defaultValue  = ""
+		);
+		var idField     = presideObjectService.getIdField( arguments.relatedObject );
+		var typedColumn = customFieldTypesService.getTypedColumn( "object_ref" );
+
+		if ( !Len( valueTable ) || !Len( idField ) || !Len( typedColumn ) ) {
+			return [ { filter="1=0" } ];
+		}
+
 		return [ {
-			filter = { "#arguments.relationshipKey#" = arguments.hostRecordId }
+			  filter       = "exists ( select 1 from #valueTable# otm_cfv where otm_cfv.field = :otmFieldId and otm_cfv.record = #arguments.relatedObject#.#idField# and otm_cfv.#typedColumn# = :otmHostId )"
+			, filterParams = {
+				  otmFieldId = { type="cf_sql_varchar", value=fieldId }
+				, otmHostId  = { type="cf_sql_varchar", value=arguments.hostRecordId }
+			}
 		} ];
 	}
 
