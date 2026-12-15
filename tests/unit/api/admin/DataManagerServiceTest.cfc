@@ -96,7 +96,6 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				mockPoService.$( "listObjects", [ "object1", "object2", "object3", "object4", "object5", "object6" ] );
 				mockPoService.$( "getObjectAttribute" ).$args( objectName="object6", attributeName="siteTemplates"   , defaultValue="*" ).$results( "sometemplate" );
 				mockPoService.$( "getObjectAttribute" ).$args( objectName="object6", attributeName="datamanagergroup", defaultValue="" ).$results( "anothergroup" );
-				mockI18nPlugin.$( "translateResource" ).$args( uri="preside-objects.object6:title" ).$results( "Object 6" );
 
 				mockSiteService.$( "getActiveSiteTemplate", "sometemplate" );
 
@@ -600,6 +599,14 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		mockI18nPlugin.$( "translateResource" ).$args( uri="preside-objects.object3:title" ).$results( "Object 3" );
 		mockI18nPlugin.$( "translateResource" ).$args( uri="preside-objects.object4:title" ).$results( "Object 4" );
 		mockI18nPlugin.$( "translateResource" ).$args( uri="preside-objects.object5:title" ).$results( "Object 5" );
+		mockI18nPlugin.$( "translateResource" ).$args( uri="preside-objects.object6:title" ).$results( "Object 6" );
+
+		mockI18nPlugin.$( "translateObjectName" ).$args( "object1", true ).$results( "Object 1" );
+		mockI18nPlugin.$( "translateObjectName" ).$args( "object2", true ).$results( "Object 2" );
+		mockI18nPlugin.$( "translateObjectName" ).$args( "object3", true ).$results( "Object 3" );
+		mockI18nPlugin.$( "translateObjectName" ).$args( "object4", true ).$results( "Object 4" );
+		mockI18nPlugin.$( "translateObjectName" ).$args( "object5", true ).$results( "Object 5" );
+		mockI18nPlugin.$( "translateObjectName" ).$args( "object6", true ).$results( "Object 6" );
 
 		mockI18nPlugin.$( "translateResource" ).$args( uri="preside-objects.object1:iconClass", defaultValue="fa-database" ).$results( "fa-object-1" );
 		mockI18nPlugin.$( "translateResource" ).$args( uri="preside-objects.object2:iconClass", defaultValue="fa-database" ).$results( "fa-object-2" );
