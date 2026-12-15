@@ -92,7 +92,7 @@ component displayName="Admin login service" {
 			return false;
 		}
 
-		if ( arguments.loginProvider == "preside" && !isPasswordLoginAllowedForUser( userRecord=usr ) ) {
+		if ( !arguments.skipPasswordCheck && arguments.loginProvider == "preside" && !isPasswordLoginAllowedForUser( userRecord=usr ) ) {
 			_runDummyPasswordCheck();
 			$audit(
 				  userId = usr.id
@@ -126,7 +126,7 @@ component displayName="Admin login service" {
 				_setRememberMeCookie( userId=usr.id, loginId=usr.login_id, expiry=arguments.rememberExpiryInDays );
 			}
 
-			if ( arguments.skipPasswordCheck ) {
+			if ( arguments.skipPasswordCheck && CompareNoCase( arguments.loginProvider, "preside" ) != 0 ) {
 				_maybeDisablePasswordLoginAfterSsoProvision( userRecord=usr );
 			}
 		} else {
