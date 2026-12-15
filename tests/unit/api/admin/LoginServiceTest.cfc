@@ -258,6 +258,37 @@
 		</cfscript>
 	</cffunction>
 
+	<cffunction name="test25b_login_shouldSucceed_withSkipPasswordCheck_whenPasswordLoginDisabled" returntype="void">
+		<cfscript>
+			_getPresideObjectService().updateData(
+				  objectName = "security_user"
+				, id         = testUsers[1].id
+				, data       = { allow_password_login=false }
+			);
+
+			super.assert(
+				loginService.login(
+					  loginId           = testUsers[1].loginId
+					, skipPasswordCheck = true
+					, recordLogin       = false
+					, loginProvider     = "preside"
+				)
+				, "Background/spoof login must not be blocked by allow_password_login"
+			);
+			super.assert( loginService.isLoggedIn() );
+
+			var userAfter = _getPresideObjectService().selectData(
+				  objectName   = "security_user"
+				, id           = testUsers[1].id
+				, selectFields = [ "allow_password_login" ]
+			);
+			super.assertFalse(
+				IsTrue( userAfter.allow_password_login ?: false )
+				, "skipPasswordCheck with preside provider must not flip allow_password_login"
+			);
+		</cfscript>
+	</cffunction>
+
 	<cffunction name="test26_isPasswordLoginAllowedForUser_shouldDefaultTrueWhenMissing" returntype="void">
 		<cfscript>
 			super.assert(
