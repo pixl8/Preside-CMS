@@ -160,6 +160,35 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			} );
 		} );
 
+		describe( "getExtraFiltersForOneToManyRelatedRecords()", function(){
+			it( "should filter the related object by the relationship key equalling the host record id", function(){
+				var filters = _getService().getExtraFiltersForOneToManyRelatedRecords(
+					  relatedObject   = "cobj_deal"
+					, relationshipKey = "organisation_ref"
+					, hostRecordId    = "host-1"
+				);
+
+				expect( ArrayLen( filters ) ).toBe( 1 );
+				expect( filters[ 1 ].filter ).toBe( { organisation_ref="host-1" } );
+			} );
+
+			it( "should return a no-match filter when the host record id or relationship key is missing", function(){
+				var svc = _getService();
+
+				expect( svc.getExtraFiltersForOneToManyRelatedRecords(
+					  relatedObject   = "cobj_deal"
+					, relationshipKey = "organisation_ref"
+					, hostRecordId    = ""
+				)[ 1 ].filter ).toBe( "1=0" );
+
+				expect( svc.getExtraFiltersForOneToManyRelatedRecords(
+					  relatedObject   = "cobj_deal"
+					, relationshipKey = ""
+					, hostRecordId    = "host-1"
+				)[ 1 ].filter ).toBe( "1=0" );
+			} );
+		} );
+
 		describe( "listAggregateCandidateProperties()", function(){
 			it( "should exclude object_ref-backed custom one-to-many properties", function(){
 				var svc = _getService();

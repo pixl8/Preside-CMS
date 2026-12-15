@@ -154,6 +154,47 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				expect( DeserializeJson( json ).useGrouping ).toBeTrue();
 			} );
 		} );
+
+		describe( "getKindDisplayConfig()", function(){
+			it( "should return defaults for one_to_many when no config has been stored", function(){
+				var config = _getService().getKindDisplayConfig( "one_to_many" );
+
+				expect( config.related_grid_fields ).toBe( "" );
+			} );
+
+			it( "should normalise related_grid_fields from json and arrays", function(){
+				var svc = _getService();
+
+				expect( svc.getKindDisplayConfig(
+					  kind       = "one_to_many"
+					, typeConfig = '{"related_grid_fields":" label ,datecreated ,bad-name "}'
+				).related_grid_fields ).toBe( "label,datecreated" );
+
+				expect( svc.getKindDisplayConfig(
+					  kind       = "one_to_many"
+					, typeConfig = { related_grid_fields=[ "label", "datemodified" ] }
+				).related_grid_fields ).toBe( "label,datemodified" );
+			} );
+
+			it( "should return an empty struct for kinds without display options", function(){
+				expect( _getService().getKindDisplayConfig( "aggregate" ) ).toBe( {} );
+			} );
+		} );
+
+		describe( "buildKindTypeConfig()", function(){
+			it( "should serialise related_grid_fields for one_to_many", function(){
+				var json = _getService().buildKindTypeConfig(
+					  kind     = "one_to_many"
+					, formData = { related_grid_fields="label,datecreated" }
+				);
+
+				expect( DeserializeJson( json ).related_grid_fields ).toBe( "label,datecreated" );
+			} );
+
+			it( "should return an empty string for kinds without display options", function(){
+				expect( _getService().buildKindTypeConfig( kind="aggregate", formData={ related_grid_fields="label" } ) ).toBe( "" );
+			} );
+		} );
 	}
 
 	private any function _getService() {

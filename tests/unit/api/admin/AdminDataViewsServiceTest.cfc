@@ -343,6 +343,24 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		} );
 
 		describe( "listGridFieldsForRelationshipPropertyTable()", function(){
+			it( "should prefer relatedGridFields defined on the relationship property", function(){
+				var service      = _getService();
+				var objectName   = "test_object"   & CreateUUId();
+				var propertyName = "property_name" & CreateUUId();
+
+				mockPoService.$( "getObjectPropertyAttribute" ).$args(
+					  objectName    = objectName
+					, propertyName  = propertyName
+					, attributeName = "relatedGridFields"
+					, defaultValue  = ""
+				).$results( "label,datecreated" );
+
+				expect( service.listGridFieldsForRelationshipPropertyTable(
+					  objectName   = objectName
+					, propertyName = propertyName
+				) ).toBe( [ "label", "datecreated" ] );
+			} );
+
 			it( "should return grid fields based on @minimalGridFields property defined on the related object", function(){
 				var service           = _getService();
 				var objectName        = "test_object"   & CreateUUId();
@@ -352,6 +370,12 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				var expectedFields    = [ "label", "category.label as category", "category$parent.label as parentCategory" ];
 
 
+				mockPoService.$( "getObjectPropertyAttribute" ).$args(
+					  objectName    = objectName
+					, propertyName  = propertyName
+					, attributeName = "relatedGridFields"
+					, defaultValue  = ""
+				).$results( "" );
 				mockPoService.$( "getObjectPropertyAttribute" ).$args(
 					  objectName    = objectName
 					, propertyName  = propertyName

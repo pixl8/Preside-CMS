@@ -841,6 +841,26 @@ component {
 		);
 	}
 
+	/**
+	 * Extra filters for listing related records of an object_ref-backed
+	 * custom one-to-many field. Filters are applied to the related object.
+	 *
+	 * @autodoc true
+	 */
+	public array function getExtraFiltersForOneToManyRelatedRecords(
+		  required string relatedObject
+		, required string relationshipKey
+		, required string hostRecordId
+	) {
+		if ( !Len( Trim( arguments.hostRecordId ) ) || !Len( Trim( arguments.relationshipKey ) ) ) {
+			return [ { filter="1=0" } ];
+		}
+
+		return [ {
+			filter = { "#arguments.relationshipKey#" = arguments.hostRecordId }
+		} ];
+	}
+
 	public string function getRelatedObjectForAggregateProperty( required string objectName, required string propertyName ) {
 		if ( !Len( Trim( arguments.objectName ) ) || !Len( Trim( arguments.propertyName ) ) || !presideObjectService.objectExists( arguments.objectName ) ) {
 			return "";

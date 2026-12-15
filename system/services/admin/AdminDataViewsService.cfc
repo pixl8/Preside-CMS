@@ -347,10 +347,21 @@ component {
 			var delim            = "";
 			var field            = "";
 			var attrib           = "";
-			var gridFields    = "";
+			var gridFields       = "";
 			var poService        = $getPresideObjectService();
 			var gridFieldAttribs = [ "minimalGridFields", "gridFields", "datamanagerGridFields" ];
-			var relatedObject    = poService.getObjectPropertyAttribute(
+			var relatedGridFields = Trim( poService.getObjectPropertyAttribute(
+				  objectName    = args.objectName
+				, propertyName  = args.propertyName
+				, attributeName = "relatedGridFields"
+				, defaultValue  = ""
+			) ?: "" );
+
+			if ( Len( relatedGridFields ) ) {
+				return ListToArray( relatedGridFields );
+			}
+
+			var relatedObject = poService.getObjectPropertyAttribute(
 				  objectName    = args.objectName
 				, propertyName  = args.propertyName
 				, attributeName = "relatedTo"
