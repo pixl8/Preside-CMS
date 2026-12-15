@@ -203,7 +203,14 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			} );
 
 			it( "should inject a one-to-many relationship property without a formula", function(){
-				var injector   = _getInjector();
+				var injector = _getInjector();
+
+				variables.mockCustomFieldsService.$( "isRealManyToOneRelationshipKey" ).$args(
+					  hostObject      = "elf_test_object"
+					, relatedObject   = "crm_contact"
+					, relationshipKey = "organisation"
+				).$results( true );
+
 				var definition = injector.buildPropertyDefinition(
 					  field      = {
 						  id               = 30
@@ -222,12 +229,36 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				expect( definition.relationshipKey  ).toBe( "organisation" );
 				expect( StructKeyExists( definition, "formula" ) ).toBeFalse();
 				expect( definition.control          ).toBe( "none" );
-				expect( definition.adminRenderer    ).toBe( "none" );
+				expect( definition.adminRenderer    ).toBe( "objectRelatedRecords" );
 				expect( definition.batchEditable    ).toBeFalse();
 				expect( definition.autofilter       ).toBeTrue();
 				expect( definition.datamanagerUserColumn ).toBeFalse();
 				expect( definition.excludeDataExport     ).toBeTrue();
 				expect( definition.customFieldKind  ).toBe( "one_to_many" );
+			} );
+
+			it( "should hide object_ref-backed one-to-many fields from the admin view", function(){
+				var injector = _getInjector();
+
+				variables.mockCustomFieldsService.$( "isRealManyToOneRelationshipKey" ).$args(
+					  hostObject      = "elf_test_object"
+					, relatedObject   = "cobj_deal"
+					, relationshipKey = "organisation_ref"
+				).$results( false );
+
+				var definition = injector.buildPropertyDefinition(
+					  field      = {
+						  id               = 33
+						, kind             = "one_to_many"
+						, key              = "related_deals"
+						, label            = "Related deals"
+						, related_object   = "cobj_deal"
+						, relationship_key = "organisation_ref"
+					  }
+					, objectName = "elf_test_object"
+				);
+
+				expect( definition.adminRenderer ).toBe( "none" );
 			} );
 
 			it( "should honour listing, export and filter flags on one-to-many fields", function(){

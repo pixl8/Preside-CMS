@@ -204,9 +204,18 @@ component {
 			definition.relationshipKey = Trim( field.relationship_key ?: "" );
 			definition.type            = "string";
 			definition.autofilter      = $helpers.isTrue( field.filterable ?: true );
-			definition.adminRenderer   = "none";
 			definition.datamanagerUserColumn = $helpers.isTrue( field.show_in_listing ?: false );
 			definition.excludeDataExport     = !$helpers.isTrue( field.data_exportable ?: false );
+
+			if ( customFieldsService.isRealManyToOneRelationshipKey(
+				  hostObject      = arguments.objectName
+				, relatedObject   = definition.relatedto
+				, relationshipKey = definition.relationshipKey
+			) ) {
+				definition.adminRenderer = "objectRelatedRecords";
+			} else {
+				definition.adminRenderer = "none";
+			}
 
 			return definition;
 		}
