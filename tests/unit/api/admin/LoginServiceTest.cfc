@@ -283,7 +283,7 @@
 				, selectFields = [ "allow_password_login" ]
 			);
 			super.assertFalse(
-				IsTrue( userAfter.allow_password_login ?: false )
+				  userAfter.allow_password_login ?: ""
 				, "skipPasswordCheck with preside provider must not flip allow_password_login"
 			);
 		</cfscript>
