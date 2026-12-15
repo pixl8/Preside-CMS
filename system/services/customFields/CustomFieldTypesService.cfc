@@ -130,7 +130,13 @@ component {
 			return "";
 		}
 
-		return SerializeJson( getDisplayConfig( dataType=arguments.dataType, typeConfig=arguments.formData ) );
+		var formData = Duplicate( arguments.formData );
+
+		if ( getDisplayGroup( arguments.dataType ) == "number" ) {
+			formData.useGrouping = IsBoolean( formData.useGrouping ?: "" ) && formData.useGrouping;
+		}
+
+		return SerializeJson( getDisplayConfig( dataType=arguments.dataType, typeConfig=formData ) );
 	}
 
 	public numeric function getMaxDecimalPlaces() {

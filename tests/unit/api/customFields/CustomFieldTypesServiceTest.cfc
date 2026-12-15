@@ -141,6 +141,18 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			it( "should return an empty string for data types with no display options", function(){
 				expect( _getService().buildTypeConfig( dataType="lookup", formData={ dateDisplay="short" } ) ).toBe( "" );
 			} );
+
+			it( "should treat a missing useGrouping checkbox as false", function(){
+				var json = _getService().buildTypeConfig( dataType="integer", formData={ numberDisplay="standard" } );
+
+				expect( DeserializeJson( json ).useGrouping ).toBeFalse();
+			} );
+
+			it( "should persist an explicitly checked useGrouping checkbox", function(){
+				var json = _getService().buildTypeConfig( dataType="integer", formData={ numberDisplay="standard", useGrouping="1" } );
+
+				expect( DeserializeJson( json ).useGrouping ).toBeTrue();
+			} );
 		} );
 	}
 
