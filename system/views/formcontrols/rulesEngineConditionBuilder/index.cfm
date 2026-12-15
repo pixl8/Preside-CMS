@@ -1,17 +1,18 @@
 <!---@feature presideForms and rulesEngine--->
 <cfscript>
-	inputName    = args.name         ?: "";
-	inputId      = args.id           ?: "";
-	inputClass   = args.class        ?: "";
-	placeholder  = args.placeholder  ?: "";
-	placeholder  = EncodeForHtmlAttribute( translateResource( uri=placeholder, defaultValue=placeholder ) );
-	defaultValue = args.defaultValue ?: "";
-	maxLength    = Val( args.maxLength ?: 0 );
-	isFilter     = IsTrue( args.isFilter ?: "" ) ? "true" : "false"; // deliberate stringifying of booleans here
-	showCount    = IsTrue( args.showCount ?: isFilter );
-	showPreview  = IsTrue( args.showPreview ?: "" );
-	object       = args.object ?: "";
-	compact      = IsTrue( args.compact ?: "" );
+	inputName     = args.name         ?: "";
+	inputId       = args.id           ?: "";
+	inputClass    = args.class        ?: "";
+	placeholder   = args.placeholder  ?: "";
+	placeholder   = EncodeForHtmlAttribute( translateResource( uri=placeholder, defaultValue=placeholder ) );
+	defaultValue  = args.defaultValue ?: "";
+	maxLength     = Val( args.maxLength ?: 0 );
+	isFilter      = IsTrue( args.isFilter ?: "" ) ? "true" : "false"; // deliberate stringifying of booleans here
+	showCount     = IsTrue( args.showCount ?: isFilter );
+	externalCount = IsTrue( args.externalCount ?: "" );
+	showPreview   = IsTrue( args.showPreview ?: "" );
+	object        = args.object ?: "";
+	compact       = IsTrue( args.compact ?: "" );
 
 	value = event.getValue( name=inputName, defaultValue=defaultValue );
 	if ( !IsSimpleValue( value ) ) {
@@ -68,7 +69,7 @@
 					<div class="col-md-12">
 						<p class="grey rules-engine-condition-builder-filter-count">
 							<cfif showCount>
-								#translateResource( uri="cms:rulesEngine.filter.builder.record.count.message", data=[ '<span class="rules-engine-condition-builder-filter-count-count">0</span>'] )#
+								#translateResource( uri="cms:rulesEngine.filter.builder.record.count.message", data=[ '<span class="rules-engine-condition-builder-filter-count-#( externalCount ? "external" : "count" )#">0</span>'] )#
 							</cfif>
 
 							<cfif showPreview>
