@@ -410,6 +410,45 @@
 		</cfscript>
 	</cffunction>
 
+	<cffunction name="test33_queuePasswordResetInstructions_shouldQueueOneTaskWhetherOrNotUserExists" returntype="void">
+		<cfscript>
+			loginService.$( "$createTask", "task-id" );
+
+			loginService.queuePasswordResetInstructions( loginId=testUsers[1].loginId, ipAddress="203.0.113.10" );
+			loginService.queuePasswordResetInstructions( loginId="no-such-user", ipAddress="203.0.113.10" );
+
+			var taskCalls = loginService.$callLog().$createTask;
+
+			super.assertEquals( 2, ArrayLen( taskCalls ) );
+			super.assertEquals( "adminLoginSecurityTasks.sendQueuedPasswordResetInstructions", taskCalls[ 1 ].event );
+			super.assertEquals( taskCalls[ 1 ].event, taskCalls[ 2 ].event );
+			super.assertEquals( testUsers[1].loginId, taskCalls[ 1 ].args.loginId );
+			super.assertEquals( "no-such-user", taskCalls[ 2 ].args.loginId );
+			super.assert( taskCalls[ 1 ].runNow && taskCalls[ 2 ].runNow );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test34_sendPasswordResetInstructions_shouldDoNothingForUnknownUser" returntype="void">
+		<cfscript>
+			mockEmailService.$reset();
+			mockEmailService.$( "send" );
+
+			super.assertFalse( loginService.sendPasswordResetInstructions( loginId="no-such-user", ipAddress="203.0.113.10" ) );
+			super.assertEquals( 0, ArrayLen( mockEmailService.$callLog().send ) );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test35_sendPasswordResetInstructions_shouldEmailEligibleUser" returntype="void">
+		<cfscript>
+			mockEmailService.$reset();
+			mockEmailService.$( "send" );
+
+			super.assert( loginService.sendPasswordResetInstructions( loginId=testUsers[2].loginId, ipAddress="203.0.113.10" ) );
+			super.assertEquals( 1, ArrayLen( mockEmailService.$callLog().send ) );
+			super.assertEquals( testUsers[2].id, mockEmailService.$callLog().send[ 1 ].recipientId );
+		</cfscript>
+	</cffunction>
+
 <!--- private --->
 	<cffunction name="_wipeTestData" access="private" returntype="void" output="false">
 		<cfscript>

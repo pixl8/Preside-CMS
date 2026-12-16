@@ -312,23 +312,52 @@ component displayName="Admin login service" {
 	}
 
 	/**
+	 * Queues a background task that sends password reset instructions to the supplied user, if eligible.
+	 * Every request does the same work here whether or not the user exists, so response time does not
+	 * reveal which accounts exist.
+	 *
+	 * @autodoc
+	 * @loginId.hint   Either the email address or login id of the user
+	 * @ipAddress.hint IP address of the requester, used for security alerts
+	 */
+	public void function queuePasswordResetInstructions( required string loginId, string ipAddress=_getClientIp() ) {
+		_runDummyPasswordCheck();
+		_runDummyPasswordHashForTiming();
+
+		try {
+			$createTask(
+				  event             = "adminLoginSecurityTasks.sendQueuedPasswordResetInstructions"
+				, args              = { loginId=arguments.loginId, ipAddress=arguments.ipAddress }
+				, runNow            = true
+				, discardOnComplete = true
+			);
+		} catch ( any e ) {
+			$raiseError( e );
+			sendPasswordResetInstructions( loginId=arguments.loginId, ipAddress=arguments.ipAddress );
+		}
+	}
+
+	/**
 	 * Sends password reset instructions to the supplied user. Returns true if successful, false otherwise.
 	 *
 	 * @autodoc
-	 * @loginId.hint Either the email address or login id of the user
+	 * @loginId.hint   Either the email address or login id of the user
+	 * @ipAddress.hint IP address of the requester, used for security alerts
 	 */
-	public boolean function sendPasswordResetInstructions( required string loginId ) {
+	public boolean function sendPasswordResetInstructions( required string loginId, string ipAddress=_getClientIp() ) {
 		var userRecord = _getUserByLoginId( arguments.loginId );
 		var sent       = false;
 
-		_runDummyPasswordCheck();
+		if ( !userRecord.recordCount ) {
+			return false;
+		}
 
-		if ( userRecord.recordCount && isPasswordLoginAllowedForUser( userRecord=userRecord ) ) {
+		if ( isPasswordLoginAllowedForUser( userRecord=userRecord ) ) {
 			try {
 				var tokenInfo  = createLoginResetToken( userRecord.id );
 				var resetToken = "#tokenInfo.resetToken#-#tokenInfo.resetKey#";
 
-				_queueOrSendResetCmsPasswordEmail( userId=userRecord.id, resetToken=resetToken );
+				sendResetCmsPasswordEmail( userId=userRecord.id, resetToken=resetToken );
 
 				$audit(
 					  userId = userRecord.id
@@ -340,27 +369,22 @@ component displayName="Admin login service" {
 				sent = true;
 			} catch ( any e ) {
 				$raiseError( e );
-				_runDummyPasswordHashForTiming();
 			}
 		} else {
-			_runDummyPasswordHashForTiming();
-
-			if ( userRecord.recordCount ) {
-				$audit(
-					  userId = userRecord.id
-					, source = "login"
-					, action = "login_method_denied"
-					, type   = "user"
-					, detail = { login_provider="preside", context="password_reset" }
-				);
-				_raiseAdminLoginSecurityAlert(
-					  eventType = "login_method_denied"
-					, loginId   = arguments.loginId
-					, ipAddress = _getClientIp()
-					, userId    = userRecord.id
-					, detail    = { login_provider="preside", context="password_reset" }
-				);
-			}
+			$audit(
+				  userId = userRecord.id
+				, source = "login"
+				, action = "login_method_denied"
+				, type   = "user"
+				, detail = { login_provider="preside", context="password_reset" }
+			);
+			_raiseAdminLoginSecurityAlert(
+				  eventType = "login_method_denied"
+				, loginId   = arguments.loginId
+				, ipAddress = arguments.ipAddress
+				, userId    = userRecord.id
+				, detail    = { login_provider="preside", context="password_reset" }
+			);
 		}
 
 		return sent;
@@ -368,7 +392,6 @@ component displayName="Admin login service" {
 
 	/**
 	 * Sends a previously prepared admin password reset email.
-	 * Used by the background task queued from sendPasswordResetInstructions().
 	 *
 	 * @autodoc
 	 */
@@ -1272,20 +1295,6 @@ component displayName="Admin login service" {
 		}
 
 		return variables._dummyPasswordHash;
-	}
-
-	private void function _queueOrSendResetCmsPasswordEmail( required string userId, required string resetToken ) {
-		try {
-			$createTask(
-				  event             = "adminLoginSecurityTasks.sendQueuedResetCmsPassword"
-				, args              = { userId=arguments.userId, resetToken=arguments.resetToken }
-				, runNow            = true
-				, discardOnComplete = true
-			);
-		} catch ( any e ) {
-			$raiseError( e );
-			sendResetCmsPasswordEmail( userId=arguments.userId, resetToken=arguments.resetToken );
-		}
 	}
 
 	private void function _recordFailedLoginAttempt(

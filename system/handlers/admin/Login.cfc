@@ -184,7 +184,7 @@ component extends="preside.system.base.AdminHandler" {
 			loginService.runDummyPasswordCheckForTiming();
 		} else {
 			loginService.recordPasswordResetRequest();
-			loginService.sendPasswordResetInstructions( rc.loginId ?: "" );
+			loginService.queuePasswordResetInstructions( rc.loginId ?: "" );
 		}
 
 		rc.message = "PASSWORD_RESET_INSTRUCTIONS_SENT";
