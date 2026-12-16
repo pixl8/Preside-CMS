@@ -28,18 +28,23 @@ component {
 	 *
 	 */
 	public string function getRulesetForFormItems( required array items ) {
-		var rules    = [];
-		var rulename = "";
+		var rules       = [];
+		var rulename    = "";
+		var fieldLabels = {};
 
 		for( var item in items ) {
 			if ( IsBoolean( item.type.isFormField ?: "" ) && item.type.isFormField ) {
 				var config   = item.configuration ?: {};
 				var itemType = item.type.id ?: "";
 
+				_registerQuestionFieldLabel( fieldLabels=fieldLabels, item=item );
+
 				rules.append( getStandardRulesForFormField( argumentCollection=config ), true );
 				rules.append( getItemTypeSpecificRulesForFormField( itemType=itemType, configuration=config ), true );
 			}
 		}
+
+		_applyQuestionLabelsToRelativeFieldRules( rules=rules, fieldLabels=fieldLabels );
 
 		if ( rules.len() ) {
 			rulename = "formbuilderform." & LCase( Hash( SerializeJson( rules ) ) );
@@ -129,6 +134,37 @@ component {
 		}
 
 		return _getValidationEngine().newValidationResult();
+	}
+
+	private void function _registerQuestionFieldLabel( required struct fieldLabels, required struct item ) {
+		var questionId = arguments.item.questionId ?: "";
+		var config     = arguments.item.configuration ?: {};
+		var fieldName  = config.name  ?: "";
+		var fieldLabel = config.label ?: "";
+
+		if ( !Len( Trim( questionId ) ) || !Len( Trim( fieldName ) ) || !Len( Trim( fieldLabel ) ) ) {
+			return;
+		}
+
+		arguments.fieldLabels[ fieldName ] = fieldLabel;
+	}
+
+	private void function _applyQuestionLabelsToRelativeFieldRules( required array rules, required struct fieldLabels ) {
+		if ( StructIsEmpty( arguments.fieldLabels ) ) {
+			return;
+		}
+
+		for ( var rule in arguments.rules ) {
+			if ( !IsStruct( rule ) || !IsStruct( rule.params ?: "" ) ) {
+				continue;
+			}
+
+			var relativeField = rule.params.field ?: "";
+
+			if ( Len( Trim( relativeField ) ) && StructKeyExists( arguments.fieldLabels, relativeField ) ) {
+				rule.paramsFieldLabel = { "#relativeField#" = arguments.fieldLabels[ relativeField ] };
+			}
+		}
 	}
 
 // GETTERS AND SETTERS
