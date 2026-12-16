@@ -222,6 +222,54 @@ component extends="testbox.system.BaseSpec"{
 				expect( service.getRulesetForFormItems( items ) ).toBe( expectedRulesetName );
 				expect( mockValidationEngine.$callLog().newRuleset.len() ).toBe( 0 );
 			} );
+
+			it( "should use the question label in a relative field message while still validating against the field id", function(){
+				var service         = getService();
+				var endTimeConfig   = { name="end_time", label="What time do you finish?" };
+				var startTimeConfig = { name="start_time", label="Start time" };
+				var plainConfig     = { name="finish", label="Finish" };
+				var items           = [{
+					  id            = CreateUUId()
+					, questionId    = CreateUUId()
+					, type          = { id="time", isFormField=true }
+					, configuration = endTimeConfig
+					, standardRules = [ { fieldName="end_time", validator="required" } ]
+					, specificRules = [ { fieldName="end_time", validator="laterThanField", params={ field="start_time" } } ]
+				},{
+					  id            = CreateUUId()
+					, questionId    = CreateUUId()
+					, type          = { id="text", isFormField=true }
+					, configuration = startTimeConfig
+					, standardRules = []
+					, specificRules = []
+				},{
+					  id            = CreateUUId()
+					, type          = { id="date", isFormField=true }
+					, configuration = plainConfig
+					, standardRules = []
+					, specificRules = [ { fieldName="finish", validator="laterThanField", params={ field="start" } } ]
+				}];
+
+				for( item in items ) {
+					service.$( "getStandardRulesForFormField" ).$args( argumentCollection=item.configuration ).$results( item.standardRules );
+					service.$( "getItemTypeSpecificRulesForFormField" ).$args( itemtype=item.type.id, configuration=item.configuration ).$results( item.specificRules );
+				}
+
+				mockValidationEngine.$( "newRuleset", [] );
+
+				expect( service.getRulesetForFormItems( items ) ).toBe( "formbuilderform." & LCase( Hash( SerializeJson( [
+					  { fieldName="end_time", validator="required" }
+					, { fieldName="end_time", validator="laterThanField", params={ field="start_time" }, paramsFieldLabel={ start_time="Start time" } }
+					, { fieldName="finish", validator="laterThanField", params={ field="start" } }
+				] ) ) ) );
+
+				var registeredRules = mockValidationEngine.$callLog().newRuleset[ 1 ].rules;
+
+				expect( registeredRules[ 2 ].params.field ).toBe( "start_time" );
+				expect( registeredRules[ 2 ].paramsFieldLabel ).toBe( { start_time="Start time" } );
+				expect( registeredRules[ 3 ].params.field ).toBe( "start" );
+				expect( StructKeyExists( registeredRules[ 3 ], "paramsFieldLabel" ) ).toBeFalse();
+			} );
 		} );
 
 		describe( "validateFormSubmission", function(){
