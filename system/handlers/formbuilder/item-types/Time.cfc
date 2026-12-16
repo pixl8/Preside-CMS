@@ -90,12 +90,17 @@ component {
 					break;
 				}
 
-				ArrayAppend( rules, {
+				var relativeFieldRule = {
 					  fieldname = args.name
 					, validator = validator
-					, message   = "cms:validation.time#validator#.default"
 					, params    = { field=args.relativeToField }
-				} );
+				};
+
+				if ( Len( validator ) ) {
+					relativeFieldRule.message = "cms:validation.time#validator#.default";
+				}
+
+				ArrayAppend( rules, relativeFieldRule );
 			}
 		}
 		return rules;
