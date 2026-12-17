@@ -49,6 +49,8 @@ component extends="preside.system.config.Config" {
 		settings.default_log_level  = "information";
 		settings.sql_log_name       = "End to End test site";
 		settings.sql_log_level      = "information";
+		// Stub SSO provider so Cypress can assign it via the login-providers checkbox list
+		settings.adminLoginProviders = [ "preside", "sso" ];
 	}
 
 	private void function _setupRicheditor() {

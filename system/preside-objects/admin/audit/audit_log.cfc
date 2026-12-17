@@ -16,7 +16,7 @@ component extends="preside.system.base.SystemPresideObject" {
 	property name="user_ip"    type="string"  dbtype="varchar"  maxLength=255  required=true;
 	property name="user_agent" type="string"  dbtype="varchar"  maxLength=1024 required=false;
 
-	property name="user" relationship="many-to-one" relatedTo="security_user" required="true" indexes="user";
+	property name="user" relationship="many-to-one" relatedTo="security_user" required=false indexes="user";
 
 	property name="datecreated" indexes="logged";
 }
