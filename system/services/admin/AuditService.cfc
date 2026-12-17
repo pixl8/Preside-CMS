@@ -32,24 +32,27 @@ component displayName="Audit Service" {
 	 *
 	 */
 	public void function log(
-		  required string userId
+		  string userId = ""
 		, required string action
 		, required string type
 		,          string recordId = ""
 		,          any    detail   = {}
 	) {
+		var data = {
+			  detail     = SerializeJSON( arguments.detail )
+			, action     = arguments.action
+			, type       = arguments.type
+			, record_id  = arguments.recordId
+			, uri        = cgi.request_url
+			, user_ip    = cgi.remote_addr
+			, user_agent = cgi.http_user_agent
+		};
+
 		if ( Len( Trim( arguments.userId ) ) ) {
-			_getDao().insertData( {
-				  detail     = SerializeJSON( arguments.detail )
-				, action     = arguments.action
-				, type       = arguments.type
-				, user       = arguments.userId
-				, record_id  = arguments.recordId
-				, uri        = cgi.request_url
-				, user_ip    = cgi.remote_addr
-				, user_agent = cgi.http_user_agent
-			} );
+			data.user = arguments.userId;
 		}
+
+		_getDao().insertData( data );
 	}
 
 	public query function getTrail(

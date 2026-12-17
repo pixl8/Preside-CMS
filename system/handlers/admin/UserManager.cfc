@@ -2,6 +2,7 @@ component extends="preside.system.base.AdminHandler" {
 
 	property name="presideObjectService" inject="presideObjectService";
 	property name="loginService"         inject="loginService";
+	property name="formsService"         inject="formsService";
 	property name="permissionService"    inject="permissionService";
 	property name="messageBox"           inject="messagebox@cbmessagebox";
 	property name="emailService"         inject="EmailService";
@@ -192,6 +193,11 @@ component extends="preside.system.base.AdminHandler" {
 	function addUser( event, rc, prc ) output=false {
 		_checkPermissions( event=event, key="usermanager.add" );
 
+		prc.record = {
+			allow_password_login = loginService.getDefaultAllowPasswordLoginForNewUser()
+		};
+		prc.mergeWithFormName = loginService.canEditAllowPasswordLoginForUser( userId="" ) ? "" : "preside-objects.security_user.admin.add.passwordLoginRestricted";
+
 		event.addAdminBreadCrumb(
 			  title = translateResource( "cms:usermanager.addUser.page.title" )
 			, link  = event.buildAdminLink( linkTo="usermanager.addUser" )
@@ -200,22 +206,42 @@ component extends="preside.system.base.AdminHandler" {
 	function addUserAction( event, rc, prc ) output=false {
 		_checkPermissions( event=event, key="usermanager.add" );
 
+		if ( !loginService.canEditAllowPasswordLoginForUser( userId="" ) ) {
+			rc.allow_password_login = false;
+		} else {
+			rc.allow_password_login = IsTrue( rc.allow_password_login ?: false );
+		}
+
+		var passwordLoginRestricted = !loginService.canEditAllowPasswordLoginForUser( userId="" );
+		var mergeWithFormName = passwordLoginRestricted ? "preside-objects.security_user.admin.add.passwordLoginRestricted" : "";
 		var newUserId = runEvent(
 			  event          = "admin.DataManager._addRecordAction"
 			, prePostExempt  = true
 			, private        = true
 			, eventArguments = {
-				  object           = "security_user"
-				, errorAction      = "userManager.addUser"
+				  object            = "security_user"
+				, errorAction       = "userManager.addUser"
 				, redirectOnSuccess = false
+				, mergeWithFormName = mergeWithFormName
 				, audit             = true
 				, auditAction       = "add_user"
 				, auditType         = "usermanager"
 			}
 		);
 
+		if ( passwordLoginRestricted ) {
+			presideObjectService.updateData(
+				  objectName = "security_user"
+				, id         = newUserId
+				, data       = { allow_password_login=false }
+			);
+		}
+
 		if ( IsBoolean( rc.send_welcome ?: "" ) && rc.send_welcome ) {
-			loginService.sendWelcomeEmail( newUserId, event.getAdminUserDetails().known_as, rc.welcome_message ?: "" );
+			var newUser = presideObjectService.selectData( objectName="security_user", id=newUserId );
+			if ( loginService.isPasswordLoginAllowedForUser( userRecord=newUser ) ) {
+				loginService.sendWelcomeEmail( newUserId, event.getAdminUserDetails().known_as, rc.welcome_message ?: "" );
+			}
 		}
 
 		var newRecordLink = event.buildAdminLink( linkTo="usermanager.editUser", queryString="id=#newUserId#" );
@@ -267,6 +293,10 @@ component extends="preside.system.base.AdminHandler" {
 			setNextEvent( url=event.buildAdminLink( linkTo="usermanager.users" ) );
 		}
 		prc.record = queryRowToStruct( prc.record );
+		prc.mergeWithFormName = _getEditUserMergeFormNames(
+			  userId            = rc.id ?: ""
+			, currentAdminUserId = event.getAdminUserId()
+		);
 
 		event.addAdminBreadCrumb(
 			  title = translateResource( uri="cms:usermanager.editUser.page.title", data=[ prc.record.known_as ] )
@@ -282,6 +312,24 @@ component extends="preside.system.base.AdminHandler" {
 			StructDelete( rc, "active" ); // ensure user cannot deactivate themselves!
 		}
 
+		if ( IsTrue( rc.clear_login_lockout ?: "" ) ) {
+			var userRecord = presideObjectService.selectData( objectName="security_user", id=userId, selectFields=[ "login_id", "email_address" ] );
+			if ( userRecord.recordCount ) {
+				loginService.clearLoginLockout(
+					  userId  = userId
+					, loginId = userRecord.login_id
+				);
+				loginService.clearLoginLockout( loginId=userRecord.email_address );
+			}
+		}
+		StructDelete( rc, "clear_login_lockout" );
+
+		if ( !loginService.canEditAllowPasswordLoginForUser( userId=userId ) ) {
+			StructDelete( rc, "allow_password_login" );
+		} else {
+			rc.allow_password_login = IsTrue( rc.allow_password_login ?: false );
+		}
+
 		runEvent(
 			  event          = "admin.dataManager._editRecordAction"
 			, private        = true
@@ -290,7 +338,10 @@ component extends="preside.system.base.AdminHandler" {
 				  object            = "security_user"
 				, errorAction       = "userManager.editUser"
 				, successAction     = "userManager.users"
-				, mergeWithFormName = ( userId == event.getAdminUserId() ) ? "preside-objects.security_user.admin.edit.self" : ""
+				, mergeWithFormName = _getEditUserMergeFormNames(
+					  userId             = userId
+					, currentAdminUserId = event.getAdminUserId()
+				  )
 				, audit             = true
 				, auditAction       = "edit_user"
 				, auditType         = "usermanager"
@@ -382,6 +433,29 @@ component extends="preside.system.base.AdminHandler" {
 		if ( !hasCmsPermission( arguments.key ) ) {
 			event.adminAccessDenied();
 		}
+	}
+
+	private string function _getEditUserMergeFormNames(
+		  required string userId
+		, required string currentAdminUserId
+	) {
+		var merges = [];
+
+		if ( arguments.userId == arguments.currentAdminUserId ) {
+			ArrayAppend( merges, "preside-objects.security_user.admin.edit.self" );
+		}
+		if ( !loginService.canEditAllowPasswordLoginForUser( userId=arguments.userId ) ) {
+			ArrayAppend( merges, "preside-objects.security_user.admin.edit.passwordLoginRestricted" );
+		}
+
+		if ( !ArrayLen( merges ) ) {
+			return "";
+		}
+		if ( ArrayLen( merges ) == 1 ) {
+			return merges[ 1 ];
+		}
+
+		return formsService.getMergedFormName( merges[ 1 ], merges[ 2 ] );
 	}
 
 }

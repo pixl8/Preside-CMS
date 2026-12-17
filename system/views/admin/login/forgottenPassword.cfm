@@ -14,11 +14,6 @@
 					</h4>
 
 					<cfswitch expression="#message#">
-						<cfcase value="LOGINID_NOT_FOUND">
-							<div class="alert alert-block alert-danger">
-								<p>#translateResource( 'cms:forgottenpassword.loginid.notfound.error' )#</p>
-							</div>
-						</cfcase>
 						<cfcase value="INVALID_RESET_TOKEN">
 							<cfset autoResend = getSystemSetting( category="email", setting="resendtoken", default=false ) />
 							<div class="alert alert-block alert-danger">
@@ -29,8 +24,8 @@
 								</cfif>
 							</div>
 						</cfcase>
-						<cfcase value="PASSWORD_RESET_INSTRUCTIONS_SENT">
-							<div class="alert alert-block alert-success">
+						<cfcase value="PASSWORD_RESET_INSTRUCTIONS_SENT,LOGINID_NOT_FOUND">
+							<div class="alert alert-block alert-success" data-testid="password-reset-confirmation">
 								<p>#translateResource( 'cms:forgottenpassword.instructions.sent.confirmation' )#</p>
 							</div>
 						</cfcase>
