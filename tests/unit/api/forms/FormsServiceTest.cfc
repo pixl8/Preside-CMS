@@ -973,11 +973,383 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				expect( service.userCanAccessForm( formName="overriddenKeyForm" ) ).toBeFalse();
 			} );
 		} );
+
+		describe( "saved dynamic form definitions", function(){
+
+			it( "should not record file based form definitions on the dynamic form object", function(){
+				var dao     = _newDynamicFormDao();
+				var service = _getFormsService(
+					  formDirectories = "/tests/resources/formsService/forms1"
+					, dynamicFormDao  = dao
+				);
+
+				expect( service.formExists( "test.form" ) ).toBeTrue();
+				expect( ArrayLen( dao.$callLog().selectData ) ).toBe( 0 );
+				expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 0 );
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+			} );
+
+			it( "should record a newly created form definition on the dynamic form object", function(){
+				var dao      = _newDynamicFormDao();
+				var service  = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName = service.createForm( generator=_populateTestForm );
+				var recorded = dao.$callLog().insertData[ 1 ].data;
+
+				expect( service.getForm( formName ) ).toBe( _testFormDefinition() );
+				expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 1 );
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+				expect( recorded ).toBe( {
+					  form_name      = formName
+					, form_name_hash = Hash( formName )
+					, definition     = SerializeJson( _testFormDefinition() )
+				} );
+				expect( dao.$callLog().selectData[ 1 ].selectFields ).toBe( [ "id", "form_name", "definition" ] );
+				expect( dao.$callLog().selectData[ 1 ].filter ).toBe( { form_name_hash = Hash( formName ) } );
+				expect( dao.$callLog().selectData[ 1 ].maxRows ).toBe( 1 );
+				expect( ArrayLen( mockConfigService.$callLog().saveSetting ) ).toBe( 0 );
+				expect( ArrayLen( mockConfigService.$callLog().getSetting ) ).toBe( 0 );
+				expect( ArrayLen( service.$callLog().$getPresideSetting ) ).toBe( 0 );
+			} );
+
+			it( "should store only the first 255 characters of the form name and hash the full name", function(){
+				var dao      = _newDynamicFormDao();
+				var service  = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName = RepeatString( "a", 300 );
+
+				service.createForm( formName=formName, generator=_populateTestForm );
+
+				expect( dao.$callLog().insertData[ 1 ].data ).toBe( {
+					  form_name      = Left( formName, 255 )
+					, form_name_hash = Hash( formName )
+					, definition     = SerializeJson( _testFormDefinition() )
+				} );
+				expect( dao.$callLog().selectData[ 1 ].filter ).toBe( { form_name_hash = Hash( formName ) } );
+				expect( service.getForm( formName ) ).toBe( _testFormDefinition() );
+			} );
+
+			it( "should leave a stored definition unchanged when the form name and definition already match", function(){
+				var dao        = _newDynamicFormDao();
+				var service    = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName   = "saved.form";
+				var serialized = SerializeJson( _testFormDefinition() );
+
+				dao.$( "selectData" ).$results( _dynamicFormQuery(
+					  id         = "record-1"
+					, formName   = formName
+					, definition = serialized
+				) );
+
+				expect( service.createForm( formName=formName, generator=_populateTestForm ) ).toBe( formName );
+				expect( service.getForm( formName ) ).toBe( _testFormDefinition() );
+				expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 0 );
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+			} );
+
+			it( "should update a stored definition when the form has changed", function(){
+				var dao      = _newDynamicFormDao();
+				var service  = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName = "saved.form";
+
+				dao.$( "selectData" ).$results( _dynamicFormQuery(
+					  id         = "record-1"
+					, formName   = formName
+					, definition = SerializeJson( { tabs=[] } )
+				) );
+
+				service.createForm( formName=formName, generator=_populateTestForm );
+
+				expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 0 );
+				expect( dao.$callLog().updateData[ 1 ] ).toBe( {
+					  id   = "record-1"
+					, data = {
+						  form_name      = formName
+						, form_name_hash = Hash( formName )
+						, definition     = SerializeJson( _testFormDefinition() )
+					}
+				} );
+			} );
+
+			it( "should backfill an empty stored form name when the definition is unchanged", function(){
+				var dao        = _newDynamicFormDao();
+				var service    = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName   = "saved.form";
+				var serialized = SerializeJson( _testFormDefinition() );
+
+				dao.$( "selectData" ).$results( _dynamicFormQuery(
+					  id         = "record-1"
+					, formName   = ""
+					, definition = serialized
+				) );
+
+				service.createForm( formName=formName, generator=_populateTestForm );
+
+				expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 0 );
+				expect( dao.$callLog().updateData[ 1 ] ).toBe( {
+					  id   = "record-1"
+					, data = { form_name = formName }
+				} );
+			} );
+
+			it( "should replace a stored form name when the definition matches but the name does not", function(){
+				var dao        = _newDynamicFormDao();
+				var service    = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName   = "saved.form";
+				var serialized = SerializeJson( _testFormDefinition() );
+
+				dao.$( "selectData" ).$results( _dynamicFormQuery(
+					  id         = "record-1"
+					, formName   = "legacy-name"
+					, definition = serialized
+				) );
+
+				service.createForm( formName=formName, generator=_populateTestForm );
+
+				expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 0 );
+				expect( dao.$callLog().updateData[ 1 ] ).toBe( {
+					  id   = "record-1"
+					, data = {
+						  form_name      = formName
+						, form_name_hash = Hash( formName )
+						, definition     = serialized
+					}
+				} );
+			} );
+
+			it( "should update the raced record when inserting hits the form name hash unique index and the stored definition differs", function(){
+				var dao      = _newDynamicFormDao();
+				var service  = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName = "saved.form";
+				var state    = { calls = 0 };
+
+				dao.$( "selectData" ).$callback( function(){
+					state.calls++;
+
+					if ( state.calls == 1 ) {
+						return QueryNew( "id,form_name,definition" );
+					}
+
+					return _dynamicFormQuery(
+						  id         = "raced-id"
+						, formName   = "other-name"
+						, definition = SerializeJson( { tabs=[] } )
+					);
+				} );
+				dao.$( "insertData" ).$throws(
+					  type    = "database"
+					, message = "Duplicate entry for UX_DYNAMIC_FORM_FORMNAMEHASH"
+				);
+
+				service.createForm( formName=formName, generator=_populateTestForm );
+
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 1 );
+				expect( dao.$callLog().updateData[ 1 ] ).toBe( {
+					  id   = "raced-id"
+					, data = {
+						  form_name      = formName
+						, form_name_hash = Hash( formName )
+						, definition     = SerializeJson( _testFormDefinition() )
+					}
+				} );
+			} );
+
+			it( "should leave the raced record unchanged when it already matches the form being saved", function(){
+				var dao        = _newDynamicFormDao();
+				var service    = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName   = "saved.form";
+				var serialized = SerializeJson( _testFormDefinition() );
+				var state      = { calls = 0 };
+
+				dao.$( "selectData" ).$callback( function(){
+					state.calls++;
+
+					if ( state.calls == 1 ) {
+						return QueryNew( "id,form_name,definition" );
+					}
+
+					return _dynamicFormQuery(
+						  id         = "raced-id"
+						, formName   = formName
+						, definition = serialized
+					);
+				} );
+				dao.$( "insertData" ).$throws(
+					  type    = "database"
+					, message = "Duplicate entry for ux_dynamic_form_formnamehash"
+				);
+
+				service.createForm( formName=formName, generator=_populateTestForm );
+
+				expect( service.getForm( formName ) ).toBe( _testFormDefinition() );
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+			} );
+
+			it( "should not update when the unique index race finds no stored record", function(){
+				var dao      = _newDynamicFormDao();
+				var service  = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName = "saved.form";
+				var state    = { calls = 0 };
+
+				dao.$( "selectData" ).$callback( function(){
+					state.calls++;
+					return QueryNew( "id,form_name,definition" );
+				} );
+				dao.$( "insertData" ).$throws(
+					  type    = "database"
+					, message = "Duplicate entry for ux_dynamic_form_formnamehash"
+				);
+
+				service.createForm( formName=formName, generator=_populateTestForm );
+
+				expect( service.formExists( formName ) ).toBeTrue();
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+			} );
+
+			it( "should rethrow database errors that are not the form name hash unique index", function(){
+				var dao          = _newDynamicFormDao();
+				var service      = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var errorThrown  = false;
+
+				dao.$( "insertData" ).$throws(
+					  type    = "database"
+					, message = "connection reset"
+				);
+
+				try {
+					service.createForm( formName="saved.form", generator=_populateTestForm );
+				} catch ( database e ) {
+					expect( e.message ).toBe( "connection reset" );
+					errorThrown = true;
+				}
+
+				expect( errorThrown ).toBeTrue();
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+			} );
+
+			it( "should not record a form definition while the application is reloading", function(){
+				var dao          = _newDynamicFormDao();
+				var service      = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var wasReloading = application._preside_reloading ?: false;
+				var formName     = "";
+
+				application._preside_reloading = true;
+
+				try {
+					formName = service.createForm( generator=_populateTestForm );
+
+					expect( service.getForm( formName ) ).toBe( _testFormDefinition() );
+					expect( ArrayLen( dao.$callLog().selectData ) ).toBe( 0 );
+					expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 0 );
+					expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+				} finally {
+					application._preside_reloading = wasReloading;
+				}
+			} );
+
+			it( "should load a dynamic form definition from the dynamic form object", function(){
+				var dao        = _newDynamicFormDao();
+				var service    = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var definition = _testFormDefinition();
+				var serialized = SerializeJson( definition );
+				var formName   = "dynamicform-" & LCase( Hash( serialized ) );
+
+				dao.$( "selectData" ).$results( _dynamicFormQuery(
+					  id         = "loaded-id"
+					, formName   = formName
+					, definition = serialized
+				) );
+
+				expect( service.getForm( formName ) ).toBe( definition );
+				expect( dao.$callLog().selectData[ 1 ].filter ).toBe( { form_name_hash = Hash( formName ) } );
+				expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 0 );
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+				expect( ArrayLen( service.$callLog().$getPresideSetting ) ).toBe( 0 );
+			} );
+
+			it( "should backfill an empty form name when loading a stored dynamic form", function(){
+				var dao        = _newDynamicFormDao();
+				var service    = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var definition = _testFormDefinition();
+				var formName   = "dynamicform-" & LCase( Hash( "loaded-form" ) );
+
+				dao.$( "selectData" ).$results( _dynamicFormQuery(
+					  id         = "loaded-id"
+					, formName   = "   "
+					, definition = SerializeJson( definition )
+				) );
+
+				expect( service.formExists( formName ) ).toBeTrue();
+				expect( service.getForm( formName ) ).toBe( definition );
+				expect( dao.$callLog().updateData[ 1 ] ).toBe( {
+					  id   = "loaded-id"
+					, data = { form_name = formName }
+				} );
+			} );
+
+			it( "should not write a form name when backfilling finds nothing to store", function(){
+				var dao        = _newDynamicFormDao();
+				var service    = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var serialized = SerializeJson( { tabs=[] } );
+
+				dao.$( "selectData" ).$results( _dynamicFormQuery(
+					  id         = "record-1"
+					, formName   = "   "
+					, definition = serialized
+				) );
+				makePublic( service, "_saveDynamicFormIfUpdated" );
+
+				service._saveDynamicFormIfUpdated( "", { tabs=[] } );
+
+				expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 0 );
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+			} );
+
+			it( "should return false when a dynamic form has no stored definition", function(){
+				var dao     = _newDynamicFormDao();
+				var service = _getFormsService( formDirectories="", dynamicFormDao=dao );
+
+				expect( service.formExists( "dynamicform-missing" ) ).toBeFalse();
+				expect( service.formExists( "not.a.dynamic.form" ) ).toBeFalse();
+				expect( ArrayLen( dao.$callLog().selectData ) ).toBe( 1 );
+			} );
+
+			it( "should return false when a stored dynamic form definition is blank", function(){
+				var dao      = _newDynamicFormDao();
+				var service  = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName = "dynamicform-blank";
+
+				dao.$( "selectData" ).$results( _dynamicFormQuery(
+					  id         = "loaded-id"
+					, formName   = formName
+					, definition = "   "
+				) );
+
+				expect( service.formExists( formName ) ).toBeFalse();
+				expect( ArrayLen( dao.$callLog().updateData ) ).toBe( 0 );
+			} );
+
+			it( "should return false when a stored dynamic form definition is not valid JSON", function(){
+				var dao      = _newDynamicFormDao();
+				var service  = _getFormsService( formDirectories="", dynamicFormDao=dao );
+				var formName = "dynamicform-badjson";
+
+				dao.$( "selectData" ).$results( _dynamicFormQuery(
+					  id         = "loaded-id"
+					, formName   = formName
+					, definition = "not-json"
+				) );
+
+				expect( service.formExists( formName ) ).toBeFalse();
+				expect( service.formExists( formName ) ).toBeFalse();
+				expect( ArrayLen( dao.$callLog().insertData ) ).toBe( 0 );
+			} );
+
+		} );
 	}
 
 	private any function _getFormsService(
 		  required string formDirectories
 		,          string activeSiteTemplate = ""
+		,          any    dynamicFormDao
 	) {
 		mockI18nPlugin              = createMock( "preside.system.services.i18n.i18n" );
 		mockColdBox                 = createMock( "preside.system.coldboxModifications.Controller" );
@@ -997,6 +1369,15 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		mockConfigService.$( "saveSetting" );
 		mockConfigService.$( "getSetting", "" );
 
+		if ( StructKeyExists( arguments, "dynamicFormDao" ) ) {
+			mockDynamicFormDao = arguments.dynamicFormDao;
+		} else {
+			mockDynamicFormDao = _newDynamicFormDao();
+		}
+
+		variables.mockConfigService  = mockConfigService;
+		variables.mockDynamicFormDao = mockDynamicFormDao;
+
 		var service = createMock( object=new preside.system.services.forms.FormsService(
 			  presideObjectService = poService
 			, siteService          = mockSiteService
@@ -1010,6 +1391,7 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			, configuredControls   = {}
 			, featureService       = mockFeatureService
 			, ignoreFileService    = _getMockIgnoreFileService()
+			, dynamicFormDao       = mockDynamicFormDao
 		) );
 
 		service.postInit();
@@ -1019,5 +1401,45 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 		service.$( "$getPresideSetting", "" );
 
 		return service;
+	}
+
+	private any function _newDynamicFormDao() {
+		var dao = createStub();
+
+		dao.$( "selectData", QueryNew( "id,form_name,definition" ) );
+		dao.$( "insertData", "" );
+		dao.$( "updateData", 0 );
+
+		return dao;
+	}
+
+	private query function _dynamicFormQuery(
+		  required string id
+		, required string formName
+		, required string definition
+	) {
+		return QueryNew(
+			  "id,form_name,definition"
+			, "varchar,varchar,varchar"
+			, [ [ arguments.id, arguments.formName, arguments.definition ] ]
+		);
+	}
+
+	private struct function _testFormDefinition() {
+		var formDefinition = new preside.system.services.forms.FormDefinition( { tabs=[] } );
+
+		_populateTestForm( formDefinition );
+
+		return formDefinition.getRawDefinition();
+	}
+
+	private any function _populateTestForm( required any definition ) {
+		arguments.definition.addField(
+			  name     = "testfield"
+			, fieldset = "default"
+			, tab      = "default"
+		);
+
+		return arguments.definition;
 	}
 }

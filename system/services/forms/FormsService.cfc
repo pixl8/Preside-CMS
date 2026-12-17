@@ -19,6 +19,7 @@ component displayName="Forms service" {
 	 * @ignoreFileService.inject         ignoreFileService
 	 * @defaultContextName.inject        coldbox:fwSetting:EventAction
 	 * @configuredControls.inject        coldbox:setting:formControls
+	 * @dynamicFormDao.inject            presidecms:object:dynamic_form
 	 */
 	public any function init(
 		  required array  formDirectories
@@ -32,6 +33,7 @@ component displayName="Forms service" {
 		, required any    ignoreFileService
 		, required string defaultContextName
 		, required struct configuredControls
+		, required any    dynamicFormDao
 	) {
 		_setValidationEngine( arguments.validationEngine );
 		_setPresideObjectService( arguments.presideObjectService );
@@ -44,6 +46,7 @@ component displayName="Forms service" {
 		_setDefaultContextName( arguments.defaultContextName );
 		_setConfiguredControls( arguments.configuredControls );
 		_setSiteService( arguments.siteService );
+		_setDynamicFormDao( arguments.dynamicFormDao );
 
 		return this;
 	}
@@ -1684,11 +1687,15 @@ component displayName="Forms service" {
 	}
 
 	private boolean function _lazyLoadOldDynamicForm( required string formName ) {
-		var fromDb = $getPresideSetting( "dynamicform", Hash( formName ) );
+		var record = _selectDynamicForm( arguments.formName );
 
-		if ( Len( Trim( fromDb ) ) ) {
+		if ( record.recordCount && Len( Trim( record.definition ) ) ) {
+			if ( !Len( Trim( record.form_name ) ) ) {
+				_backfillEmptyDynamicFormName( record.id, arguments.formName );
+			}
+
 			try {
-				_registerForm( arguments.formName, DeSerializeJson( fromDb ) );
+				_registerForm( arguments.formName, DeSerializeJson( record.definition ) );
 				return true;
 			} catch( any e ) {
 				return false;
@@ -1699,20 +1706,73 @@ component displayName="Forms service" {
 	}
 
 	private void function _saveDynamicFormIfUpdated( required string formName, required struct formDefinition ) {
-		var settingName   = Hash( arguments.formName );
-		var serialized    = SerializeJson( arguments.formDefinition );
-		var configService = $getSystemConfigurationService();
-		var setting       = configService.getSetting( category="dynamicform", setting=settingName );
+		var serialized = SerializeJson( arguments.formDefinition );
+		var storedName = _storedDynamicFormName( arguments.formName );
+		var existing   = _selectDynamicForm( arguments.formName );
 
-		if ( IsSimpleValue( setting ) && setting == serialized ) {
+		if ( existing.recordCount && existing.definition == serialized && existing.form_name == storedName ) {
 			return;
 		}
 
-		configService.saveSetting(
-			  category       = "dynamicform"
-			, setting        = settingName
-			, value          = serialized
-			, skipVersioning = true
+		if ( existing.recordCount && existing.definition == serialized && !Len( Trim( existing.form_name ) ) ) {
+			_backfillEmptyDynamicFormName( existing.id, arguments.formName );
+			return;
+		}
+
+		var data = {
+			  form_name      = storedName
+			, form_name_hash = Hash( arguments.formName )
+			, definition     = serialized
+		};
+
+		if ( existing.recordCount ) {
+			_getDynamicFormDao().updateData(
+				  id   = existing.id
+				, data = data
+			);
+			return;
+		}
+
+		try {
+			_getDynamicFormDao().insertData( data=data );
+		} catch ( database e ) {
+			if ( !FindNoCase( "ux_dynamic_form_formnamehash", e.message ) ) {
+				rethrow;
+			}
+
+			var raced = _selectDynamicForm( arguments.formName );
+
+			if ( raced.recordCount && ( raced.definition != serialized || raced.form_name != storedName ) ) {
+				_getDynamicFormDao().updateData(
+					  id   = raced.id
+					, data = data
+				);
+			}
+		}
+	}
+
+	private query function _selectDynamicForm( required string formName ) {
+		return _getDynamicFormDao().selectData(
+			  selectFields = [ "id", "form_name", "definition" ]
+			, filter       = { form_name_hash=Hash( arguments.formName ) }
+			, maxRows      = 1
+		);
+	}
+
+	private string function _storedDynamicFormName( required string formName ) {
+		return Left( arguments.formName, 255 );
+	}
+
+	private void function _backfillEmptyDynamicFormName( required string id, required string formName ) {
+		var storedName = _storedDynamicFormName( arguments.formName );
+
+		if ( !Len( storedName ) ) {
+			return;
+		}
+
+		_getDynamicFormDao().updateData(
+			  id   = arguments.id
+			, data = { form_name = storedName }
 		);
 	}
 
@@ -1799,5 +1859,12 @@ component displayName="Forms service" {
 	}
 	private void function _setSiteService( required any siteService ) {
 		_siteService = arguments.siteService;
+	}
+
+	private any function _getDynamicFormDao() {
+		return _dynamicFormDao;
+	}
+	private void function _setDynamicFormDao( required any dynamicFormDao ) {
+		_dynamicFormDao = arguments.dynamicFormDao;
 	}
 }
