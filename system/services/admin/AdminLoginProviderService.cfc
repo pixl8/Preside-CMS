@@ -39,4 +39,5 @@ component {
 
 		return IsArray( providers ) ? providers : [];
 	}
+
 }

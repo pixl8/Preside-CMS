@@ -9,7 +9,7 @@
 		, id                = rc.id      ?: ""
 		, record            = prc.record ?: {}
 		, editRecordAction  = event.buildAdminLink( linkTo='userManager.editUserAction' )
-		, mergeWithFormName = rc.id == event.getAdminUserId() ? "preside-objects.security_user.admin.edit.self" : ""
+		, mergeWithFormName = prc.mergeWithFormName ?: ""
 		, cancelAction      = event.buildAdminLink( linkTo='usermanager.users' )
 	} )#
 </cfoutput>
