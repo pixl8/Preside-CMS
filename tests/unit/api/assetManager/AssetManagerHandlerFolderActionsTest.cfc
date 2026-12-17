@@ -81,14 +81,16 @@ component extends="testbox.system.BaseSpec" {
 	}
 
 	private any function _getHandler( boolean validated=true, boolean serviceThrows=false ) {
-		var handler             = createMock( variables.handlerPath ?: "preside.system.handlers.admin.AssetManager" );
-		var validationResult    = createStub();
-		var assetManagerService = createStub();
-		var messageBox          = createStub();
+		var handler                  = createMock( variables.handlerPath ?: "preside.system.handlers.admin.AssetManager" );
+		var validationResult         = createStub();
+		var assetManagerService      = createStub();
+		var messageBox               = createStub();
+		var websitePermissionService = createStub();
 
 		validationResult.$( "validated", arguments.validated );
 		messageBox.$( "error" );
 		messageBox.$( "info" );
+		websitePermissionService.$( "syncContextPermissions" );
 
 		if ( arguments.serviceThrows ) {
 			assetManagerService.$( "editFolder" ).$throws( type="TestServiceError" );
@@ -100,6 +102,7 @@ component extends="testbox.system.BaseSpec" {
 
 		handler.$property( propertyName="assetManagerService", mock=assetManagerService );
 		handler.$property( propertyName="messageBox", mock=messageBox );
+		handler.$property( propertyName="websitePermissionService", mock=websitePermissionService );
 		handler.$( "_checkPermissions" );
 		handler.$( "validateForm", validationResult );
 		handler.$( "translateResource", "translated" );
