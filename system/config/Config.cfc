@@ -1163,6 +1163,7 @@ component {
 
 	private void function __setupNotifications() {
 		ArrayAppend( settings.notificationTopics, "FormbuilderSubmissionReceived" );
+		ArrayAppend( settings.notificationTopics, "AdminLoginSecurityAlert" );
 	}
 
 	private void function __setupDevConsole() {
@@ -1485,6 +1486,12 @@ component {
 		templates.resetTwoFactorAuthentication = { feature="admin", group="presideadmin", recipientType="adminUser", saveContent=false, parameters=[
 			  "site_url"
 			, "site_admin_url"
+		] };
+		templates.adminLoginLockout = { feature="admin", group="presideadmin", recipientType="adminUser", saveContent=false, parameters=[
+			  "site_url"
+			, "site_admin_url"
+			, "login_id"
+			, "lockout_minutes"
 		] };
 
 		recipientTypes.anonymous   = {};
