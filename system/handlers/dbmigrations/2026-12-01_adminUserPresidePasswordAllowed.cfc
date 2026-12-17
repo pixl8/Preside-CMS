@@ -1,12 +1,9 @@
-/**
- * @feature emailCenter
- */
 component {
 
 	property name="presideObjectService" inject="presideObjectService";
 
 	private boolean function isEnabled() {
-		return isFeatureEnabled( "admin" ) && presideObjectService.objectExists( "security_user" ) && presideObjectService.fieldExists( "security_user", "allow_password_login" );
+		return presideObjectService.objectExists( "security_user" ) && presideObjectService.fieldExists( "security_user", "allow_password_login" );
 	}
 
 	private void function run() {

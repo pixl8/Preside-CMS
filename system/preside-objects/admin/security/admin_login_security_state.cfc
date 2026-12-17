@@ -8,7 +8,6 @@
  * @nodatemodified     true
  * @datamanagerEnabled false
  * @tablePrefix        psys_
- * @feature            admin
  */
 component extends="preside.system.base.SystemPresideObject" displayName="Admin login security state" {
 	property name="state_type"    type="string"  dbtype="varchar" maxlength=40 required=true uniqueindexes="statetypekey|1";

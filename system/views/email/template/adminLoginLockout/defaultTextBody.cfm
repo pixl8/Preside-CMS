@@ -1,4 +1,4 @@
-<!---@feature admin and emailCenter--->
+<!---@feature emailCenter--->
 Hi ${known_as},
 
 Your Preside admin account (${login_id}) for ${site_url} has been temporarily locked after too many failed sign-in attempts.

@@ -1439,7 +1439,7 @@ component {
 			  "site_url"
 			, "site_admin_url"
 		] };
-		templates.adminLoginLockout = { feature="admin", group="presideadmin", recipientType="adminUser", saveContent=false, parameters=[
+		templates.adminLoginLockout = { feature="cms", group="presideadmin", recipientType="adminUser", saveContent=false, parameters=[
 			  "site_url"
 			, "site_admin_url"
 			, "login_id"

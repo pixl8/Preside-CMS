@@ -1,6 +1,3 @@
-/**
- * @feature admin
- */
 component {
 
 	private string function datatable( event, rc, prc, args={} ) {

@@ -1,7 +1,5 @@
 /**
  * Background tasks for admin login security (password reset instructions queue).
- *
- * @feature admin
  */
 component {
 

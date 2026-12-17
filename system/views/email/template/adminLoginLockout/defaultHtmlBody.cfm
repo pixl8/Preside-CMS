@@ -1,4 +1,4 @@
-<!---@feature admin and emailCenter--->
+<!---@feature emailCenter--->
 <p>Hi ${known_as},</p>
 
 <p>Your Preside admin account (<b>${login_id}</b>) for <b>${site_url}</b> has been temporarily locked after too many failed sign-in attempts.</p>

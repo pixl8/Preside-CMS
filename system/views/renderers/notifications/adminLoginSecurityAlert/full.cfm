@@ -1,4 +1,3 @@
-<!---@feature admin--->
 <cfscript>
 	eventType = args.eventType ?: "default";
 	message   = args.message   ?: "";
