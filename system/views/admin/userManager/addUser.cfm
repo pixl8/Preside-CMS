@@ -10,5 +10,7 @@
 		, addRecordAction       = event.buildAdminLink( linkTo='usermanager.addUserAction' )
 		, allowAddAnotherSwitch = true
 		, cancelAction          = event.buildAdminLink( linkTo='usermanager.users' )
+		, record                = prc.record ?: {}
+		, mergeWithFormName     = prc.mergeWithFormName ?: ""
 	} )#
 </cfoutput>
