@@ -125,15 +125,16 @@ component extends="preside.system.base.AdminHandler" {
 			event.notFound();
 		}
 
-		var fileTypeInfo     = assetManagerService.getAssetType( name=asset.asset_type );
-		var allowedExtension = Len( Trim( fileTypeInfo.extension ?: "" ) ) ? ".#fileTypeInfo.extension#" : "";
+		var fileTypeInfo      = assetManagerService.getAssetType( name=asset.asset_type );
+		var groupName         = fileTypeInfo.groupName ?: "";
+		var allowedExtensions = Len( Trim( groupName ) ) ? ArrayToList( assetManagerService.expandTypeList( [ groupName ], true ) ) : "";
 		var folder           = asset.asset_folder ?: "";
 		var folderRestrictions = assetManagerService.getFolderRestrictions( id=Len( Trim( folder ) ) ? folder : assetManagerService.getRootFolderId() );
 		var maxFileSize      = Val( folderRestrictions.maxFileSize );
 		var chunkingThreshold = 0; // Force all files through chunked path on this page
 
 		event.includeData( {
-			  allowedExtensions         = allowedExtension
+			  allowedExtensions         = allowedExtensions
 			, maxFileSize               = maxFileSize
 			, chunkingThreshold         = chunkingThreshold
 			, chunkedUploadChunkUrl     = event.buildAdminLink( linkto="chunkedUpload.uploadChunk" )
