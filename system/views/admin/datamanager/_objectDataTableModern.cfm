@@ -49,6 +49,8 @@
 	param name="args.noRecordMessage"             type="string"  default=translateResource( uri="cms:datatables.emptyTable" );
 	param name="args.noRecordTableHide"           type="boolean" default=false;
 	param name="args.noRecordTableHideMessage"    type="string"  default="";
+	param name="args.fitToViewport"               type="boolean" default=true;
+	param name="args.minVisibleRows"              type="numeric" default=10;
 
 	deleteSelected       = translateResource( uri="cms:datamanager.deleteSelected.title" );
 	deleteSelectedPrompt = translateResource( uri="cms:datamanager.deleteSelected.prompt", data=[ args.objectTitlePlural ] );
@@ -358,6 +360,8 @@
 		    data-no-record-table-hide-message="#EncodeForHTML( args.noRecordTableHideMessage )#"
 		    data-footer-enabled="#args.footerEnabled#"
 		    data-footer-wrap-with-row="#args.footerWrapWithRow#"
+		    data-fit-to-viewport="#booleanFormat( args.fitToViewport )#"
+		    data-min-visible-rows="#Val( args.minVisibleRows )#"
 		>
 			<thead>
 				<tr>
