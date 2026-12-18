@@ -186,6 +186,11 @@
 			  , noRecordTableHide        = tableSettings.noRecordTableHide        || false
 			  , noRecordTableHideMessage = tableSettings.noRecordTableHideMessage || i18n.translateResource( "cms:preside-objects.default.field.no_value.title" )
 			  , compact                  = tableSettings.compact                  || cfrequest.compact
+			  , fitToViewport            = !( tableSettings.fitToViewport === false || tableSettings.fitToViewport === "false" )
+			  , minVisibleRows           = ( function() {
+					var parsed = parseInt( tableSettings.minVisibleRows, 10 );
+					return ( !isNaN( parsed ) && parsed > 0 ) ? parsed : 10;
+				}() )
 			  , defaultPageLength        = cfrequest.defaultPageLength            || 10
 			  , paginationOptions        = cfrequest.paginationOptions            || [ 5, 10, 25, 50, 100 ]
 			  , clickableRows            = typeof tableSettings.clickableRows   === "undefined" ? ( typeof cfrequest.clickableRows   === "undefined" ? true : cfrequest.clickableRows   ) : tableSettings.clickableRows
@@ -2566,9 +2571,17 @@
 				var $scroller = listingTableScroller()
 				  , el = $scroller.get( 0 )
 				  , footerHeight = 0
+				  , theadEl, headerHeight, firstRowEl, rowHeight, minHeight, belowFoldCap
 				  , node, topAtRest, available, nextMaxHeight;
 
 				if ( !el ) {
+					return;
+				}
+
+				if ( !fitToViewport ) {
+					if ( el.style.maxHeight ) {
+						el.style.maxHeight = "";
+					}
 					return;
 				}
 
@@ -2580,10 +2593,18 @@
 					node = node.nextElementSibling;
 				}
 
+				theadEl      = $listingTable.children( "thead" ).get( 0 );
+				headerHeight = theadEl ? theadEl.offsetHeight : 40;
+				firstRowEl   = $listingTable.find( "tbody > tr:not(.dataTables_empty):not(.dt-empty):first" ).get( 0 );
+				rowHeight    = ( firstRowEl && firstRowEl.offsetHeight > 0 ) ? firstRowEl.offsetHeight : 38;
+				minHeight    = headerHeight + ( minVisibleRows * rowHeight ) + 2;
+
 				topAtRest = el.getBoundingClientRect().top + ( window.scrollY || window.pageYOffset || 0 );
 				available = window.innerHeight - topAtRest - footerHeight - 24;
-				if ( available < 220 ) {
-					available = 220;
+
+				if ( available < minHeight ) {
+					belowFoldCap = Math.floor( window.innerHeight * 0.7 );
+					available    = Math.max( minHeight, belowFoldCap );
 				}
 
 				nextMaxHeight = Math.floor( available ) + "px";
