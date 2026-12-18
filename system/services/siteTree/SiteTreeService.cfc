@@ -1070,7 +1070,7 @@ component {
 				childPageData.site = newPageData.site;
 			}
 			for( var child in children ) {
-				if ( _getPageTypesService().isSystemPageType( pageTypeId=child.page_type ) ) {
+				if ( !_getPageTypesService().pageTypeExists( child.page_type ) || _getPageTypesService().isSystemPageType( pageTypeId=child.page_type ) ) {
 					continue;
 				}
 
@@ -1098,6 +1098,59 @@ component {
 		);
 
 		return newPageId;
+	}
+
+	public void function cloneSystemPageChildrenToSite( required string sourceSiteId, required string targetSiteId ) {
+		var pageTypesService  = _getPageTypesService();
+		var sourceHomepageId  = getSiteHomepage( site=arguments.sourceSiteId, selectFields=[ "id" ], createIfNotExists=false ).id ?: "";
+		var systemPageTypeIds = [];
+
+		for( var pageType in pageTypesService.listPageTypes() ) {
+			if ( pageType.isSystemPageType() ) {
+				ArrayAppend( systemPageTypeIds, pageType.getId() );
+			}
+		}
+
+		if ( !ArrayLen( systemPageTypeIds ) ) {
+			return;
+		}
+
+		var sourceSystemPages = _getPObj().selectData(
+			  selectFields = [ "id", "page_type" ]
+			, filter       = { page_type=systemPageTypeIds, trashed=false }
+			, tenantIds    = { site=arguments.sourceSiteId }
+		);
+
+		for( var sourceSystemPage in sourceSystemPages ) {
+			if ( sourceSystemPage.id == sourceHomepageId ) {
+				continue;
+			}
+
+			var targetSystemPage = getPage( systemPage=sourceSystemPage.page_type, site=arguments.targetSiteId, selectFields=[ "id" ], useCache=false );
+			if ( !targetSystemPage.recordCount ) {
+				continue;
+			}
+
+			var children = _getPObj().selectData(
+				  selectFields  = [ "id", "page_type" ]
+				, filter        = { parent_page=sourceSystemPage.id, trashed=false }
+				, bypassTenants = [ "site" ]
+				, orderBy       = "sort_order"
+			);
+
+			for( var child in children ) {
+				if ( !pageTypesService.pageTypeExists( child.page_type ) || pageTypesService.isSystemPageType( pageTypeId=child.page_type ) ) {
+					continue;
+				}
+
+				clonePage(
+					  sourcePageId  = child.id
+					, newPageData   = { parent_page=targetSystemPage.id, site=arguments.targetSiteId }
+					, createAsDraft = false
+					, cloneChildren = true
+				);
+			}
+		}
 	}
 
 	public boolean function permanentlyDeletePage( required string id ) {
