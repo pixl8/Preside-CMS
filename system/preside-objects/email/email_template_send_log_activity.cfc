@@ -3,7 +3,9 @@
  *
  * @versioned                   false
  * @nolabel                     true
- * @datamanagerDefaultSortOrder datecreated
+ * @datamanagerDefaultSortOrder datecreated desc
+ * @datamanagerEnabled          true
+ * @dataExportFields            message,activity_type,datecreated,classification,link,link_title,link_body,code,reason,user_ip
  * @datamanagerSearchFields     message.recipient,message$email_template.name,activity_type,link,link_title,link_body,reason
  * @feature                     emailCenter
  */
@@ -17,7 +19,7 @@ component extends="preside.system.base.SystemPresideObject" {
 	property name="bot_signals"    type="string"  dbtype="varchar" maxlength=500  required=false;
 	property name="user_ip"        type="string"  dbtype="varchar" maxLength=255  required=true;
 	property name="user_agent"     type="string"  dbtype="text"                   required=false;
-	property name="extra_data"     type="string"  dbtype="longtext";
+	property name="extra_data"     type="string"  dbtype="longtext"               excludeDataExport=true;
 	property name="link"           type="string"  dbtype="varchar" maxlength=750  indexes="link";
 	property name="link_title"     type="string"  dbtype="text";
 	property name="link_body"      type="string"  dbtype="text";
