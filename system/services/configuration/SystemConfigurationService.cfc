@@ -443,8 +443,14 @@ component displayName="System configuration service" {
 
 	private void function _reloadCheck() {
 		if ( !_isLoaded() ) {
-			reload();
+			// mark as loaded before reload() so re-entrant calls (e.g. FormsService._saveDynamicFormIfUpdated -> getSetting) do not trigger another reload
 			_setLoaded( true );
+			try {
+				reload();
+			} catch ( any e ) {
+				_setLoaded( false );
+				rethrow;
+			}
 		}
 	}
 
