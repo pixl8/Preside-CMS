@@ -686,32 +686,41 @@ component {
 	}
 
 	/**
-	 * Delete expired email content and it's send log
+	 * Delete expired email content and it's send log. Content is deleted
+	 * in small batches so that a large backlog does not hit query timeouts.
 	 *
 	 */
 	public boolean function deleteExpiredContent( any logger ) {
-		var canLog   = StructKeyExists( arguments, "logger" );
-		var canInfo  = canLog && logger.canInfo();
-		var canError = canLog && logger.canError();
-		var dao      = $getPresideObject( "email_template_send_log_content");
+		var canLog  = StructKeyExists( arguments, "logger" );
+		var canInfo = canLog && logger.canInfo();
+		var canWarn = canLog && logger.canWarn();
 
 		if ( canInfo ) { logger.info( "Deleting expired email content from logs..." ); }
 
-		var deleted  = dao.deleteData(
-			  filter       = "expires <= :expires"
+		var deleted = _deleteContentInBatches(
+			  objectName   = "email_template_send_log_content"
+			, filter       = "expires <= :expires"
 			, filterParams = { expires=now() }
+			, orderBy      = "expires"
 		);
 
 		if ( canInfo ) { logger.info( "Content of [#deleted#] emails deleted." ); }
 
 		var emailSettings = $getPresideCategorySettings( "email" );
-		if ( $helpers.isTrue( emailSettings.remove_view_online_content ?: "" ) && ( val( emailSettings.view_online_content_expiry ?: "" ) > 0 ) ) {
-			var deleted = $getPresideObject( "email_template_view_online_content").deleteData(
-				  filter       = "datecreated <= :datecreated"
+		if ( !$isInterrupted() && $helpers.isTrue( emailSettings.remove_view_online_content ?: "" ) && ( val( emailSettings.view_online_content_expiry ?: "" ) > 0 ) ) {
+			deleted = _deleteContentInBatches(
+				  objectName   = "email_template_view_online_content"
+				, filter       = "datecreated <= :datecreated"
 				, filterParams = { datecreated=dateAdd( "d", -val( emailSettings.view_online_content_expiry ), now() ) }
+				, orderBy      = "datecreated"
 			);
 
 			if ( canInfo ) { logger.info( "[#deleted#] emails' view online contents deleted." ); }
+		}
+
+		if ( $isInterrupted() ) {
+			if ( canWarn ) { logger.warn( "Task interrupted. Any remaining expired content will be deleted on the next run." ); }
+			return false;
 		}
 
 		return true;
@@ -1367,6 +1376,45 @@ component {
 			, sql    = "update #table# set #col# = case when #col# > 0 then #col# - 1 else 0 end where #idCol# = :id"
 			, params = [ { name="id", type="cf_sql_varchar", value=arguments.id } ]
 		);
+	}
+
+	private numeric function _deleteContentInBatches(
+		  required string  objectName
+		, required string  filter
+		, required struct  filterParams
+		, required string  orderBy
+		,          numeric batchSize = 100
+	) {
+		var dao          = $getPresideObject( arguments.objectName );
+		var totalDeleted = 0;
+		var deleted      = 0;
+		var records      = "";
+
+		while ( !$isInterrupted() ) {
+			records = dao.selectData(
+				  selectFields = [ "id" ]
+				, filter       = arguments.filter
+				, filterParams = arguments.filterParams
+				, orderBy      = arguments.orderBy
+				, maxRows      = arguments.batchSize
+				, useCache     = false
+			);
+
+			if ( !records.recordCount ) {
+				break;
+			}
+
+			deleted = dao.deleteData( filter={ id=ValueArray( records.id ) } );
+
+			// nothing deleted (e.g. prevented by an interceptor), avoid selecting the same records forever
+			if ( !deleted ) {
+				break;
+			}
+
+			totalDeleted += deleted;
+		}
+
+		return totalDeleted;
 	}
 
 	private struct function _getAdditionalDataForRecipientType( required string recipientType, required string recipientId, required struct sendArgs ) {
