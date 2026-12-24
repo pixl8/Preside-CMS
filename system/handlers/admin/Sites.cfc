@@ -6,6 +6,7 @@ component extends="preside.system.base.AdminHandler" {
 	property name="siteService"     inject="siteService";
 	property name="siteTreeService" inject="siteTreeService";
 	property name="cloningService"  inject="presideObjectCloningService";
+	property name="poService"       inject="presideObjectService";
 	property name="siteDao"         inject="presidecms:object:site";
 	property name="aliasDao"        inject="presidecms:object:site_alias_domain";
 	property name="redirectDao"     inject="presidecms:object:site_redirect_domain";
@@ -180,18 +181,28 @@ component extends="preside.system.base.AdminHandler" {
 			setNextEvent( url=event.buildAdminLink( linkTo="sites.clonesite", querystring="id=#siteId#" ), persistStruct=persist );
 		}
 
-		var newSiteId = cloningService.cloneRecord(
-			  objectName = "site"
-			, recordId   = siteId
-			, data       = formData
-		);
+		var newSiteId = "";
 
-		siteTreeService.clonePage(
-			  sourcePageId  = siteTreeService.getSiteHomepage( site=siteId ).id
-			, newPageData   = { site=newSiteId }
-			, createAsDraft = false
-			, cloneChildren = true
-		);
+		transaction {
+			newSiteId = cloningService.cloneRecord(
+				  objectName = "site"
+				, recordId   = siteId
+				, data       = formData
+			);
+
+			siteTreeService.clonePage(
+				  sourcePageId  = siteTreeService.getSiteHomepage( site=siteId ).id
+				, newPageData   = { site=newSiteId }
+				, createAsDraft = false
+				, cloneChildren = true
+			);
+
+			siteTreeService.ensureSystemPagesExistForSite( siteId=newSiteId );
+			siteTreeService.cloneSystemPageChildrenToSite( sourceSiteId=siteId, targetSiteId=newSiteId );
+		}
+
+		poService.clearRelatedCaches( "site" );
+		poService.clearRelatedCaches( "page" );
 
 		event.audit(
 			  action   = "clone_site"
