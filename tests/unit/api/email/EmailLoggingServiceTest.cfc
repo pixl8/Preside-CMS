@@ -844,6 +844,82 @@ proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
 				expect( service.$callLog()._processEventForStatsTables[ 1 ].activity ).toBe( "bot_click" );
 			} );
 		} );
+
+		describe( "deleteExpiredContent()", function(){
+			it( "should delete expired send log content in batches until none remains", function(){
+				var service = _getService();
+				var batch1  = QueryNew( "id", "varchar", [ [ "a" ], [ "b" ] ] );
+				var batch2  = QueryNew( "id", "varchar", [ [ "c" ] ] );
+
+				service.$( "$isInterrupted", false );
+				service.$( "$getPresideCategorySettings", {} );
+				mockContentDao.$( "selectData" ).$results( batch1, batch2, QueryNew( "id" ) );
+				mockContentDao.$( "deleteData" ).$results( 2, 1 );
+				mockViewOnlineDao.$( "selectData", QueryNew( "id" ) );
+
+				expect( service.deleteExpiredContent() ).toBeTrue();
+
+				var selects = mockContentDao.$callLog().selectData;
+				var deletes = mockContentDao.$callLog().deleteData;
+
+				expect( selects.len() ).toBe( 3 );
+				expect( selects[ 1 ].filter ).toBe( "expires <= :expires" );
+				expect( selects[ 1 ].maxRows ).toBe( 100 );
+				expect( selects[ 1 ].useCache ).toBeFalse();
+				expect( selects[ 3 ].filterParams.expires ).toBe( selects[ 1 ].filterParams.expires );
+				expect( deletes.len() ).toBe( 2 );
+				expect( deletes[ 1 ].filter ).toBe( { id=[ "a", "b" ] } );
+				expect( deletes[ 2 ].filter ).toBe( { id=[ "c" ] } );
+				expect( mockViewOnlineDao.$never( "selectData" ) ).toBeTrue();
+			} );
+
+			it( "should delete expired view online content in batches when configured to do so", function(){
+				var service = _getService();
+
+				service.$( "$isInterrupted", false );
+				service.$( "$getPresideCategorySettings", { remove_view_online_content=true, view_online_content_expiry=30 } );
+				mockContentDao.$( "selectData", QueryNew( "id" ) );
+				mockViewOnlineDao.$( "selectData" ).$results( QueryNew( "id", "varchar", [ [ "x" ] ] ), QueryNew( "id", "varchar", [ [ "y" ] ] ), QueryNew( "id" ) );
+				mockViewOnlineDao.$( "deleteData", 1 );
+
+				expect( service.deleteExpiredContent() ).toBeTrue();
+
+				var selects = mockViewOnlineDao.$callLog().selectData;
+				var deletes = mockViewOnlineDao.$callLog().deleteData;
+
+				expect( selects[ 1 ].filter ).toBe( "datecreated <= :datecreated" );
+				expect( DateDiff( "d", selects[ 1 ].filterParams.datecreated, Now() ) ).toBe( 30 );
+				expect( deletes.len() ).toBe( 2 );
+				expect( deletes[ 1 ].filter ).toBe( { id=[ "x" ] } );
+				expect( deletes[ 2 ].filter ).toBe( { id=[ "y" ] } );
+			} );
+
+			it( "should stop when a batch deletes nothing", function(){
+				var service = _getService();
+
+				service.$( "$isInterrupted", false );
+				service.$( "$getPresideCategorySettings", {} );
+				mockContentDao.$( "selectData", QueryNew( "id", "varchar", [ [ "a" ] ] ) );
+				mockContentDao.$( "deleteData", 0 );
+
+				expect( service.deleteExpiredContent() ).toBeTrue();
+				expect( mockContentDao.$count( "deleteData" ) ).toBe( 1 );
+			} );
+
+			it( "should stop between batches and return false when the task is interrupted", function(){
+				var service = _getService();
+
+				service.$( "$isInterrupted" ).$results( false, true, true, true );
+				service.$( "$getPresideCategorySettings", { remove_view_online_content=true, view_online_content_expiry=30 } );
+				mockContentDao.$( "selectData", QueryNew( "id", "varchar", [ [ "a" ] ] ) );
+				mockContentDao.$( "deleteData", 1 );
+				mockViewOnlineDao.$( "selectData", QueryNew( "id" ) );
+
+				expect( service.deleteExpiredContent() ).toBeFalse();
+				expect( mockContentDao.$count( "deleteData" ) ).toBe( 1 );
+				expect( mockViewOnlineDao.$never( "selectData" ) ).toBeTrue();
+			} );
+		} );
 	}
 
 	private any function _getService(){
@@ -854,6 +930,8 @@ proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
 		mockPresideObjectService = createEmptyMock( "preside.system.services.presideObjects.PresideObjectService" );
 		mockLogDao               = CreateStub();
 		mockLogActivityDao       = CreateStub();
+		mockContentDao           = CreateStub();
+		mockViewOnlineDao        = CreateStub();
 		mockHelpers              = CreateStub();
 		mockSqlRunner            = CreateStub();
 
@@ -871,6 +949,8 @@ proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
 		service.$( "$getPresideObjectService", mockPresideObjectService );
 		service.$( "$getPresideObject" ).$args( "email_template_send_log" ).$results( mockLogDao );
 		service.$( "$getPresideObject" ).$args( "email_template_send_log_activity" ).$results( mockLogActivityDao );
+		service.$( "$getPresideObject" ).$args( "email_template_send_log_content" ).$results( mockContentDao );
+		service.$( "$getPresideObject" ).$args( "email_template_view_online_content" ).$results( mockViewOnlineDao );
 		service.$( "$isFeatureEnabled" ).$args( "emailLinkShortener" ).$results( false );
 		service.$( "$isFeatureEnabled" ).$args( "emailStyleInlinerAscii" ).$results( false );
 		service.$( "$isFeatureEnabled" ).$args( "emailTrackingBotDetection" ).$results( false );
@@ -882,6 +962,9 @@ proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
 		service.$property( propertyName="$helpers", mock=mockHelpers );
 		mockHelpers.$( method="isEmptyString", callback=function( val ){
 			return !Len( Trim( arguments.val ) ) ;
+		} );
+		mockHelpers.$( method="isTrue", callback=function( val ){
+			return IsBoolean( arguments.val ?: "" ) && arguments.val;
 		} );
 
 		mockSqlRunner.$( "runSql" );
