@@ -7,6 +7,7 @@
 	}
 
 	var $timeArea    = $( '#task-log-timetaken' )
+	  , $statusLabel = $( '#task-status-label' )
 	  , $progressBar = $progressContainer.find( ".progress:first" )
 	  , $cancelBtn   = $( '#task-cancel-button' )
 	  , $resultBtn   = $( '#view-result-button' )
@@ -34,10 +35,11 @@
 
 	processUpdate = function( data ) {
 		var isRunning           = data.status == "running"
-		  , isPending           = data.status == "pending"
+		  , isFinished          = $.inArray( data.status, [ "succeeded", "failed", "cancelled", "discarded" ] ) !== -1
 		  , wasScrolledToBottom = hasLogArea ? ( logArea.scrollHeight - logArea.clientHeight <= logArea.scrollTop + 1 ) : false;
 
 		$timeArea.html( data.timeTaken );
+		$statusLabel.html( data.statusLabel );
 
 		if ( $.trim( data.log ).length ) {
 			$logArea.html( $logArea.html() + String.fromCharCode( 10 ) + data.log );
@@ -48,17 +50,21 @@
 			}
 		}
 
-		setProgress( data.progress );
+		if ( data.status != "discarded" ) {
+			setProgress( data.progress );
+		}
 
-		if ( !isRunning && !isPending ) {
+		if ( isFinished ) {
 			clearInterval( intervalId );
-			$timeArea.parent().removeClass( "running blue" );
-			$timeArea.parent().addClass( "complete" );
+			$timeArea.parent().removeClass( "running blue orange" );
 
-			if ( data.status == "succeeded" ) {
-				$timeArea.parent().addClass( "green" );
+			if ( data.status == "discarded" ) {
+				$timeArea.parent().removeClass( "red green" ).addClass( "grey" );
+				$timeArea.siblings( ".time-taken, .running-for" ).hide();
+			} else if ( data.status == "succeeded" ) {
+				$timeArea.parent().addClass( "complete green" );
 			} else {
-				$timeArea.parent().addClass( "red" );
+				$timeArea.parent().addClass( "complete red" );
 			}
 
 			if ( data.status == "succeeded" && data.resultUrl.length ) {
@@ -74,6 +80,10 @@
 			$progressBar.removeClass( "progress-striped" );
 		} else if ( isRunning ) {
 			$timeArea.parent().addClass( "running blue" ).removeClass( "orange red green" );
+			$progressBar.addClass( "progress-striped active" );
+		} else {
+			$timeArea.parent().addClass( "orange" ).removeClass( "running blue red green" );
+			$progressBar.removeClass( "progress-striped active" );
 		}
 	};
 

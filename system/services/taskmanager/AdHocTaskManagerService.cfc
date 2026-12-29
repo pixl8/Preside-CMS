@@ -140,6 +140,10 @@ component displayName="Ad-hoc Task Manager Service" {
 				$getWebsiteLoginService().spoofUserLoginInBgThread( task.web_owner );
 			}
 
+			if ( ListFindNoCase( "succeeded,failed,cancelled", task.status ) ) {
+				return false;
+			}
+
 			if ( task.status == "running" || !markTaskAsRunning( taskId=arguments.taskId ) ) {
 				$raiseError( error={
 					  type    = "AdHoTaskManagerService.task.already.running"
@@ -163,9 +167,15 @@ component displayName="Ad-hoc Task Manager Service" {
 					, prepostExempt  = true
 				);
 			} catch( any e ) {
-				failTask( taskId=arguments.taskId, error=e );
+				if ( !_isTaskCancelled( arguments.taskId ) ) {
+					failTask( taskId=arguments.taskId, error=e );
+				}
 				$raiseError( error=e );
 				logger.error( "An [#( e.type ?: '' )#] error occurred running task. Error message: [#( e.message ?: '' )#]" );
+				return false;
+			}
+
+			if ( _isTaskCancelled( arguments.taskId ) ) {
 				return false;
 			}
 
@@ -267,9 +277,8 @@ component displayName="Ad-hoc Task Manager Service" {
 	 */
 	public boolean function markTaskAsRunning( required string taskId ) {
 		return $getPresideObject( "taskmanager_adhoc_task" ).updateData(
-			  filter       = "id = :id and status != :status"
-			, filterParams = { id=arguments.taskId, status="running"}
-			, data         = {
+			  filter = { id=arguments.taskId, status=[ "pending", "locked", "requeued" ] }
+			, data   = {
 				  status              = "running"
 				, started_on          = _now()
 				, progress_percentage = 0
@@ -434,7 +443,10 @@ component displayName="Ad-hoc Task Manager Service" {
 				case "requeued":
 				case "succeeded":
 				case "failed":
-					timeTaken = DateDiff( 's', t.started_on, t.finished_on );
+				case "cancelled":
+					if ( IsDate( t.started_on ) && IsDate( t.finished_on ) ) {
+						timeTaken = DateDiff( 's', t.started_on, t.finished_on );
+					}
 				break;
 			}
 			return {
@@ -504,14 +516,14 @@ component displayName="Ad-hoc Task Manager Service" {
 	 * @autodoc true
 	 * @taskId  ID of the task to discard
 	 */
-	public boolean function cancelTask( required string taskId ) {
+	public boolean function cancelTask( required string taskId, boolean keepRecord=false ) {
 		var task = getTask( arguments.taskId );
 
 		if ( IsBoolean( task.disable_cancel ?: "" ) && task.disable_cancel ) {
 			return false;
 		}
 
-		if ( IsBoolean( task.discard_on_complete ?: "" ) && task.discard_on_complete ) {
+		if ( !arguments.keepRecord && IsBoolean( task.discard_on_complete ?: "" ) && task.discard_on_complete ) {
 			return discardTask( taskId=arguments.taskId );
 		}
 
@@ -521,8 +533,109 @@ component displayName="Ad-hoc Task Manager Service" {
 		}
 
 		return $getPresideObject( "taskmanager_adhoc_task" ).updateData(
-			  id   = arguments.taskId
-			, data = updatedTaskData
+			  filter = { id=arguments.taskId, status=[ "pending", "locked", "running", "requeued" ] }
+			, data   = updatedTaskData
+		) > 0;
+	}
+
+	public boolean function runQueuedTaskNow( required string taskId ) {
+		var claimed = $getPresideObject( "taskmanager_adhoc_task" ).updateData(
+			  filter = { id=arguments.taskId, status=getStatusesForGroup( "queued" ) }
+			, data   = { status="locked", next_attempt_date=_now() }
+		);
+
+		if ( !claimed ) {
+			return false;
+		}
+
+		runTaskInThread( taskId=arguments.taskId );
+
+		return true;
+	}
+
+	public boolean function retryFailedTask( required string taskId ) {
+		return $getPresideObject( "taskmanager_adhoc_task" ).updateData(
+			  filter = { id=arguments.taskId, status=getStatusesForGroup( "errors" ) }
+			, data   = {
+				  status            = "requeued"
+				, next_attempt_date = _now()
+				, finished_on       = _now()
+			  }
+		) > 0;
+	}
+
+	public array function getStatusesForGroup( required string group ) {
+		switch( arguments.group ) {
+			case "running":
+				return [ "locked", "running" ];
+			case "queued":
+				return [ "pending", "requeued" ];
+			case "finished":
+				return [ "succeeded", "cancelled" ];
+			case "errors":
+				return [ "failed" ];
+		}
+
+		return [];
+	}
+
+	public struct function getTaskCountsByStatusGroup() {
+		var counts       = { running=0, queued=0, finished=0, errors=0 };
+		var statusCounts = $getPresideObject( "taskmanager_adhoc_task" ).selectData(
+			  selectFields = [ "status", "Count( id ) as task_count" ]
+			, groupBy      = "status"
+			, useCache     = false
+		);
+
+		for( var statusCount in statusCounts ) {
+			for( var group in counts ) {
+				if ( ArrayFindNoCase( getStatusesForGroup( group ), statusCount.status ) ) {
+					counts[ group ] += statusCount.task_count;
+				}
+			}
+		}
+
+		return counts;
+	}
+
+	public struct function getRetryAttemptInfo( required string taskId ) {
+		var task        = getTask( arguments.taskId );
+		var retryConfig = IsJson( task.retry_interval ?: "" ) ? DeserializeJson( task.retry_interval ) : [];
+		var attempt     = Val( task.attempt_count ?: "" ) + 1;
+		var maxAttempts = 0;
+
+		for( var interval in retryConfig ) {
+			maxAttempts += Val( interval.tries ?: "" );
+		}
+
+		return {
+			  attempt     = attempt
+			, maxAttempts = attempt > maxAttempts ? 0 : maxAttempts
+		};
+	}
+
+	public string function translateTaskTitle( required string title, string titleArgs="", string event="" ) {
+		var translated = "";
+
+		if ( Len( Trim( arguments.title ) ) ) {
+			translated = $translateResource(
+				  uri          = arguments.title
+				, data         = IsJson( arguments.titleArgs ) ? DeserializeJson( arguments.titleArgs ) : []
+				, defaultValue = ""
+			);
+
+			if ( Len( Trim( translated ) ) ) {
+				return translated;
+			}
+
+			if ( !ReFind( "^[\w\-\.]+:[\w\-\.]+$", Trim( arguments.title ) ) || !Len( Trim( arguments.event ) ) ) {
+				return arguments.title;
+			}
+		}
+
+		return $translateResource(
+			  uri          = "adhoctasks:event.#LCase( Trim( arguments.event ) )#.title"
+			, defaultValue = _humanizeEventName( arguments.event )
 		);
 	}
 
@@ -698,6 +811,35 @@ component displayName="Ad-hoc Task Manager Service" {
 			  adhocTaskManagerService = this
 			, taskId                  = arguments.taskId
 		);
+	}
+
+	private string function _humanizeEventName( required string event ) {
+		var name  = ReReplace( ListLast( Trim( arguments.event ), "." ), "^_+", "" );
+		var words = [];
+
+		name = ReReplaceNoCase( name, "(.)(InBgThread|InBackgroundThread|Action)$", "\1" );
+		name = ReReplace( name, "([a-z0-9])([A-Z])", "\1 \2", "all" );
+		name = ReReplace( name, "([A-Z]+)([A-Z][a-z])", "\1 \2", "all" );
+
+		for( var word in ListToArray( name, " _-" ) ) {
+			var isAcronym = Len( word ) > 1 && Compare( word, UCase( word ) ) == 0;
+
+			ArrayAppend( words, isAcronym ? word : LCase( word ) );
+		}
+
+		name = ArrayToList( words, " " );
+
+		if ( !Len( name ) ) {
+			return arguments.event;
+		}
+
+		return UCase( Left( name, 1 ) ) & RemoveChars( name, 1, 1 );
+	}
+
+	private boolean function _isTaskCancelled( required string taskId ) {
+		var task = getTask( arguments.taskId );
+
+		return ( task.status ?: "" ) == "cancelled";
 	}
 
 	private boolean function _inChildThread() {

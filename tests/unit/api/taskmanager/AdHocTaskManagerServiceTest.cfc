@@ -448,7 +448,7 @@ component extends="testbox.system.BaseSpec" {
 
 				var log = mockTaskDao.$callLog().updateData;
 				expect( log.len() ).toBe( 1 );
-				expect( log[1] ).toBe( { filter="id = :id and status != :status", filterParams={ id=taskId, status="running" }, data={
+				expect( log[1] ).toBe( { filter={ id=taskId, status=[ "pending", "locked", "requeued" ] }, data={
 					  status              = "running"
 					, started_on          = nowish
 					, finished_on         = ""
