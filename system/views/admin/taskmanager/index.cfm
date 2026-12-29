@@ -8,6 +8,7 @@
 	canToggleActive   = tasksEnabled && hasCmsPermission( "taskmanager.toggleactive" );
 	canConfigure      = hasCmsPermission( "taskmanager.configure" );
 	canViewLogs       = hasCmsPermission( "taskmanager.viewlogs"     );
+	canBrowseAdhoc    = isFeatureEnabled( "adhocTasks" ) && hasCmsPermission( "adhocTaskManager.navigate" );
 	showActionsColumn =  canRunTasks || canToggleActive || canViewLogs;
 
 </cfscript>
@@ -19,6 +20,14 @@
 				<button class="btn btn-default btn-sm">
 					<i class="fa fa-cogs"></i>
 					#translateResource( uri="cms:taskmanager.configure.btn" )#
+				</button>
+			</a>
+		</cfif>
+		<cfif canBrowseAdhoc>
+			<a class="pull-right inline" href="#event.buildAdminLink( linkTo="adhocTaskManager" )#" data-global-key="a">
+				<button class="btn btn-info btn-sm">
+					<i class="fa fa-hourglass-2"></i>
+					#translateResource( uri="cms:taskmanager.adhoctasks.btn" )#
 				</button>
 			</a>
 		</cfif>

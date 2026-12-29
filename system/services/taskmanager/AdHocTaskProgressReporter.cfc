@@ -87,6 +87,10 @@ component {
 	 * @forceRetry If true, will ignore retry config and automatically queue for retry
 	 */
 	public void function failTask( struct error={}, boolean forceRetry=false ) {
+		if ( isCancelled() ) {
+			return;
+		}
+
 		_getAdhocTaskManagerService().failTask(
 			  taskId 			= _getTaskId()
 			, error    		= arguments.error

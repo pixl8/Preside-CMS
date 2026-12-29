@@ -7,6 +7,7 @@
 	progress       = Round( Val( taskProgress.progress ) );
 	log            = taskProgress.log;
 	timeTaken      = taskProgress.timeTaken;
+	statusLabel    = taskProgress.statusLabel ?: "";
 	lineCount      = taskProgress.lineCount;
 
 	hideTaskLog = isTrue( rc.hideTaskLog ?: "" );
@@ -17,7 +18,8 @@
 	hasReturnUrl = Len( Trim( taskProgress.returnUrl ) ) && !hideReturn;
 	succeeded    = status == "succeeded";
 	isRunning    = status == "running";
-	isPending    = status == "pending";
+	isPending    = ListFindNoCase( "pending,locked,requeued", status ) > 0;
+	resultUrl    = Trim( taskProgress.resultUrl ?: "" );
 
 	if ( canCancel ) {
 		cancelAction = event.buildAdminLink( linkto="adhocTaskManager.cancelTaskAction", querystring="taskId=" & taskId );
@@ -27,6 +29,8 @@
 	progressClass = "danger";
 	switch( status ) {
 		case "pending":
+		case "locked":
+		case "requeued":
 		case "running":
 		case "succeeded":
 			progressClass = "success";
@@ -54,6 +58,7 @@
 		<div class="clearfix">
 			<div class="pull-right log-actions">
 				<span class="time-taken <cfif succeeded>complete green<cfelseif isRunning>running blue<cfelseif isPending>orange<cfelse>red</cfif>">
+					<strong id="task-status-label">#statusLabel#</strong>
 					<i class="fa fa-fw fa-clock-o"></i>
 
 					<span class="time-taken">#translateResource( "cms:taskamanager.log.timetaken" )#</span>
@@ -71,6 +76,12 @@
 				<a href="#task.return_url#" class="btn btn-info">
 					<i class="fa fa-reply bigger-110"></i>
 					#translateResource( "cms:adhoctaskmanager.progress.return.btn" )#
+				</a>
+			</cfif>
+			<cfif succeeded && Len( resultUrl )>
+				<a href="#EncodeForHtmlAttribute( resultUrl )#" class="btn btn-success" id="view-result-button">
+					<i class="fa fa-eye bigger-110"></i>
+					#translateResource( "cms:adhoctaskmanager.progress.view.result.btn" )#
 				</a>
 			</cfif>
 			<cfif canCancel>

@@ -2,9 +2,15 @@
  * Represents the running of an adhoc task
  *
  * @nolabel
- * @versioned false
- * @useCache  false
- * @feature   adhocTasks
+ * @versioned                       false
+ * @useCache                        false
+ * @datamanagerEnabled              true
+ * @datamanagerDisallowedOperations read,add,edit,batchedit,delete,batchdelete,clone
+ * @datamanagerExportEnabled        false
+ * @datamanagerGridFields           title,status,datecreated,admin_owner
+ * @datamanagerSearchFields         title,event,reference
+ * @datamanagerDefaultSortOrder     datecreated desc
+ * @feature                         adhocTasks
  */
 component extends="preside.system.base.SystemPresideObject"  {
 	property name="event"          type="string"  dbtype="varchar"  maxlength=255  required=true;
