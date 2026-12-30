@@ -46,13 +46,14 @@ component output="false" singleton=true {
 		return rules;
 	}
 
-	public array function generateRulesFromPresideForm( required any formObject ) {
+	public array function generateRulesFromPresideForm( required any formObject, string formName="" ) {
 		var tab           = "";
 		var fieldset      = "";
 		var field         = "";
 		var fieldRules    = "";
 		var rule          = "";
 		var rules         = [];
+		var isUpdate      = isUpdateForm( arguments.formName );
 
 		for( tab in formObject.tabs ){
 			if ( IsBoolean( tab.deleted ?: "" ) && tab.deleted ) {
@@ -78,6 +79,7 @@ component output="false" singleton=true {
 						  objectName      = field.sourceObject.len() ? field.sourceObject : ListFirst( field.binding, "." )
 						, fieldName       = field.name
 						, fieldAttributes = field
+						, isUpdate        = isUpdate
 					);
 
 					for( rule in fieldRules ){
@@ -107,7 +109,12 @@ component output="false" singleton=true {
 		return rules;
 	}
 
-	public array function getRulesForField( required string objectName, required string fieldName, required struct fieldAttributes ) output=false {
+	public array function getRulesForField(
+		  required string  objectName
+		, required string  fieldName
+		, required struct  fieldAttributes
+		,          boolean isUpdate = false
+	) output=false {
 		param name="arguments.fieldAttributes.required"  default="false";
 		param name="arguments.fieldAttributes.generator" default="";
 		param name="arguments.fieldAttributes.type"      default="string";
@@ -130,7 +137,7 @@ component output="false" singleton=true {
 		// required
 		if ( IsBoolean( field.required ) and field.required
 			 and not ListFindNoCase( "datecreated,datemodified", arguments.fieldName )
-			 and ( not Len( Trim( field.generator ) ) or field.generator eq "none" )
+			 and not _generatorWillPopulateOnSave( field, arguments.isUpdate )
 		) {
 			ArrayAppend( rules, { fieldName=arguments.fieldName, validator="required" } );
 		}
@@ -253,7 +260,44 @@ component output="false" singleton=true {
 		return rules;
 	}
 
+	public boolean function isUpdateForm( required string formName ) output=false {
+		return _formNameHasSegment( arguments.formName, "edit,quickedit" );
+	}
+
+	public boolean function isInsertForm( required string formName ) output=false {
+		return _formNameHasSegment( arguments.formName, "add,quickadd,clone" );
+	}
+
 // PRIVATE UTILITY
+	private boolean function _generatorWillPopulateOnSave( required struct field, boolean isUpdate=false ) output=false {
+		var generator = Trim( arguments.field.generator ?: "" );
+		var generate  = "";
+
+		if ( !Len( generator ) || generator == "none" ) {
+			return false;
+		}
+
+		generate = LCase( Trim( arguments.field.generate ?: "always" ) );
+
+		if ( generate == "always" ) {
+			return true;
+		}
+
+		return generate == "insert" && !arguments.isUpdate;
+	}
+
+	private boolean function _formNameHasSegment( required string formName, required string segments ) output=false {
+		var segment = "";
+
+		for( segment in ListToArray( arguments.formName, "." ) ) {
+			if ( ListFindNoCase( arguments.segments, segment ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	private boolean function _isLastFieldInUniqueIndex( required string indexDefinition, required string objectName, required string fieldName ) output=false {
 		if ( ListLen( arguments.indexDefinition, "|" ) eq 1 ) {
 			return true;

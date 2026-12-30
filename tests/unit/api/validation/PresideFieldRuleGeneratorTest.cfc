@@ -317,4 +317,115 @@ component output="false" extends="tests.resources.HelperObjects.PresideTestCase"
 
 		super.assertEquals( [], rules );
 	}
+
+	function test26_getRulesForField_shouldNotReturnARequiredRule_whenRequiredFieldHasAnAlwaysGenerator(){
+		var expected = [];
+		var rules    = generator.getRulesForField( objectName="test", fieldName="aField", fieldAttributes={
+			  required  = true
+			, generator = "slug"
+			, generate  = "always"
+		} );
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test27_getRulesForField_shouldNotReturnARequiredRule_whenRequiredInsertGeneratorFieldIsNotAnUpdate(){
+		var expected = [];
+		var rules    = generator.getRulesForField( objectName="test", fieldName="aField", fieldAttributes={
+			  required  = true
+			, generator = "method:legalNameSameAsLabel"
+			, generate  = "insert"
+		} );
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test28_getRulesForField_shouldReturnARequiredRule_whenRequiredInsertGeneratorFieldIsAnUpdate(){
+		var expected = [{ fieldName="aField", validator="required", message="preside-objects.test:validation.aField.required.message" }];
+		var rules    = generator.getRulesForField(
+			  objectName      = "test"
+			, fieldName       = "aField"
+			, fieldAttributes = { required=true, generator="method:legalNameSameAsLabel", generate="insert" }
+			, isUpdate        = true
+		);
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test29_getRulesForField_shouldNotReturnARequiredRule_whenAlwaysGeneratorFieldIsAnUpdate(){
+		var expected = [];
+		var rules    = generator.getRulesForField(
+			  objectName      = "test"
+			, fieldName       = "aField"
+			, fieldAttributes = { required=true, generator="slug", generate="always" }
+			, isUpdate        = true
+		);
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test30_getRulesForField_shouldReturnARequiredRule_whenRequiredFieldHasAGeneratorThatNeverRuns(){
+		var expected = [{ fieldName="aField", validator="required", message="preside-objects.test:validation.aField.required.message" }];
+		var rules    = generator.getRulesForField( objectName="test", fieldName="aField", fieldAttributes={
+			  required  = true
+			, generator = "method:unused"
+			, generate  = "never"
+		} );
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test31_generateRulesFromPresideForm_shouldSkipRequiredForInsertGeneratorOnAddForm(){
+		var formObject = {
+			tabs = [{
+				fieldsets = [{
+					fields = [{
+						  name         = "legal_name"
+						, label        = "Legal name"
+						, binding      = "crm_organisation.legal_name"
+						, sourceObject = "crm_organisation"
+						, required     = true
+						, generator    = "method:legalNameSameAsLabel"
+						, generate     = "insert"
+					}]
+				}]
+			}]
+		};
+		var rules = generator.generateRulesFromPresideForm( formObject, "preside-objects.crm_organisation.admin.add" );
+
+		super.assertEquals( [], rules );
+	}
+
+	function test32_generateRulesFromPresideForm_shouldRequireInsertGeneratorOnEditForm(){
+		var formObject = {
+			tabs = [{
+				fieldsets = [{
+					fields = [{
+						  name         = "legal_name"
+						, label        = "Legal name"
+						, binding      = "crm_organisation.legal_name"
+						, sourceObject = "crm_organisation"
+						, required     = true
+						, generator    = "method:legalNameSameAsLabel"
+						, generate     = "insert"
+					}]
+				}]
+			}]
+		};
+		var rules = generator.generateRulesFromPresideForm( formObject, "preside-objects.crm_organisation.admin.edit" );
+
+		super.assertEquals( "required", rules[ 1 ].validator ?: "" );
+		super.assertEquals( "legal_name", rules[ 1 ].fieldName ?: "" );
+	}
+
+	function test33_isUpdateForm_shouldDetectEditAndQuickEditFormNames(){
+		super.assertTrue( generator.isUpdateForm( "preside-objects.crm_organisation.admin.edit" ) );
+		super.assertTrue( generator.isUpdateForm( "preside-objects.crm_organisation.admin.edit.no.finance.contacts" ) );
+		super.assertTrue( generator.isUpdateForm( "preside-objects.crm_organisation.admin.quickedit" ) );
+		super.assertFalse( generator.isUpdateForm( "preside-objects.crm_organisation.admin.add" ) );
+		super.assertFalse( generator.isInsertForm( "preside-objects.crm_organisation.admin.edit" ) );
+		super.assertTrue( generator.isInsertForm( "preside-objects.crm_organisation.admin.add" ) );
+		super.assertTrue( generator.isInsertForm( "preside-objects.crm_organisation.admin.quickadd" ) );
+		super.assertTrue( generator.isInsertForm( "preside-objects.crm_organisation.admin.clone" ) );
+	}
 }

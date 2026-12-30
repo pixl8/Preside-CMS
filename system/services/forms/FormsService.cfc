@@ -687,7 +687,7 @@ component displayName="Forms service" {
 		data.site = data.site ?: _getColdBox().getRequestContext().getSiteId();
 
 		if ( arguments.preProcessData ) {
-			return _getValidationEngine().validate(
+			result = _getValidationEngine().validate(
 				  ruleset         = ruleset
 				, data            = data
 				, result          = result
@@ -696,16 +696,31 @@ component displayName="Forms service" {
 				, fieldNameSuffix = arguments.fieldNameSuffix
 				, suppressFields  = arguments.suppressFields
 			);
+		} else {
+			result = _getValidationEngine().validate(
+				  ruleset         = ruleset
+				, data            = data
+				, result          = arguments.validationResult
+				, fieldNamePrefix = arguments.fieldNamePrefix
+				, fieldNameSuffix = arguments.fieldNameSuffix
+				, suppressFields  = arguments.suppressFields
+			);
 		}
 
-		return _getValidationEngine().validate(
-			  ruleset         = ruleset
-			, data            = data
-			, result          = arguments.validationResult
-			, fieldNamePrefix = arguments.fieldNamePrefix
-			, fieldNameSuffix = arguments.fieldNameSuffix
-			, suppressFields  = arguments.suppressFields
+		_requireInsertGeneratedFieldsOnUpdate(
+			  formName                = arguments.formName
+			, formData                = arguments.formData
+			, validationResult        = result
+			, ignoreMissing           = arguments.ignoreMissing
+			, stripPermissionedFields = arguments.stripPermissionedFields
+			, permissionContext       = arguments.permissionContext
+			, permissionContextKeys   = arguments.permissionContextKeys
+			, fieldNamePrefix         = arguments.fieldNamePrefix
+			, fieldNameSuffix         = arguments.fieldNameSuffix
+			, suppressFields          = arguments.suppressFields
 		);
+
+		return result;
 	}
 
 	/**
@@ -1066,7 +1081,7 @@ component displayName="Forms service" {
 			_stripDisabledFeatures( arguments.formDefinition );
 
 			var forms   = _getForms();
-			var ruleset = _getValidationEngine().newRuleset( name="PresideForm.#formName#", rules=_getPresideFieldRuleGenerator().generateRulesFromPresideForm( formDefinition ) );
+			var ruleset = _getValidationEngine().newRuleset( name="PresideForm.#formName#", rules=_getPresideFieldRuleGenerator().generateRulesFromPresideForm( formDefinition, formName ) );
 
 			forms[ formName ] = formDefinition;
 
@@ -1222,6 +1237,82 @@ component displayName="Forms service" {
 		return rules;
 	}
 
+	private void function _requireInsertGeneratedFieldsOnUpdate(
+		  required string formName
+		, required struct formData
+		, required any    validationResult
+		,          boolean ignoreMissing           = false
+		,          boolean stripPermissionedFields = true
+		,          string  permissionContext       = ""
+		,          array   permissionContextKeys   = []
+		,          string  fieldNamePrefix         = ""
+		,          string  fieldNameSuffix         = ""
+		,          array   suppressFields          = []
+	) {
+		var fieldNames    = [];
+		var fieldName     = "";
+		var field         = {};
+		var value         = "";
+		var errorField    = "";
+
+		if ( !_isUpdateFormSubmission( arguments.formName, arguments.formData ) ) {
+			return;
+		}
+
+		fieldNames = listFields(
+			  formName                = arguments.formName
+			, stripPermissionedFields = arguments.stripPermissionedFields
+			, permissionContext       = arguments.permissionContext
+			, permissionContextKeys   = arguments.permissionContextKeys
+			, suppressFields          = arguments.suppressFields
+		);
+
+		for( fieldName in fieldNames ) {
+			field = getFormField( formName=arguments.formName, fieldName=fieldName );
+
+			if ( !_isRequiredInsertGeneratedField( field ) ) {
+				continue;
+			}
+
+			if ( arguments.ignoreMissing && !StructKeyExists( arguments.formData, fieldName ) ) {
+				continue;
+			}
+
+			value      = arguments.formData[ fieldName ] ?: "";
+			value      = IsSimpleValue( value ) ? Trim( value ) : value;
+			errorField = arguments.fieldNamePrefix & fieldName & arguments.fieldNameSuffix;
+
+			if ( !arguments.validationResult.fieldHasError( errorField ) && ( !StructKeyExists( arguments.formData, fieldName ) || IsEmpty( value ) ) ) {
+				arguments.validationResult.addError( errorField, "cms:validation.required.default" );
+			}
+		}
+	}
+
+	private boolean function _isUpdateFormSubmission( required string formName, required struct formData ) {
+		var ruleGenerator = _getPresideFieldRuleGenerator();
+
+		if ( ruleGenerator.isUpdateForm( arguments.formName ) ) {
+			return true;
+		}
+		if ( ruleGenerator.isInsertForm( arguments.formName ) ) {
+			return false;
+		}
+
+		return Len( Trim( arguments.formData.id ?: "" ) ) > 0;
+	}
+
+	private boolean function _isRequiredInsertGeneratedField( required struct field ) {
+		var generator = Trim( arguments.field.generator ?: "" );
+		var generate  = LCase( Trim( arguments.field.generate ?: "always" ) );
+
+		return IsBoolean( arguments.field.required ?: "" )
+			&& arguments.field.required
+			&& Len( generator )
+			&& generator != "none"
+			&& generate == "insert"
+			&& !ListFindNoCase( "datecreated,datemodified", arguments.field.name ?: "" );
+	}
+
 	private string function _getPresideObjectNameFromFormNameByConvention( required string formName ) {
 		if ( [ "page-types", "preside-objects" ].find( ListFirst( arguments.formName, "." ) ) and ListLen( arguments.formName, "." ) gt 1 ) {
 			return ListGetAt( arguments.formName, 2, "." );
@@ -1297,7 +1388,7 @@ component displayName="Forms service" {
 				if ( !_getValidationEngine().rulesetExists( rulesetName ) ) {
 					_getValidationEngine().newRuleset(
 						  name  = rulesetName
-						, rules = _getPresideFieldRuleGenerator().generateRulesFromPresideForm( modifiedForm )
+						, rules = _getPresideFieldRuleGenerator().generateRulesFromPresideForm( modifiedForm, arguments.formName )
 					);
 				}
 			}
