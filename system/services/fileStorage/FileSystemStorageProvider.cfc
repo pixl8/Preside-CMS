@@ -245,11 +245,33 @@ component implements="preside.system.services.fileStorage.StorageProvider,presid
 			);
 		}
 
+		if ( !arguments.trashed && !arguments.private && _isInNestedPrivateDirectory( cleanedCanonical ) ) {
+			throw(
+				  type    = "storageProvider.invalidPath"
+				, message = "The object path, [#arguments.path#], is not valid"
+			);
+		}
+
 		if ( arguments.detectLegacyLowerCase && !FileExists( _getRootPath( argumentCollection=arguments ) & cleaned ) ) {
 			cleaned = LCase( cleaned );
 		}
 
 		return cleaned;
+	}
+
+	private boolean function _isInNestedPrivateDirectory( required string canonicalPath ) {
+		var publicRoot  = _canonicalDirectory( _getRootDirectory() );
+		var privateRoot = _canonicalDirectory( _getPrivateDirectory() );
+
+		if ( privateRoot == publicRoot || Left( privateRoot, Len( publicRoot ) ) != publicRoot ) {
+			return false;
+		}
+
+		return Left( _canonicalDirectory( arguments.canonicalPath ), Len( privateRoot ) ) == privateRoot;
+	}
+
+	private string function _canonicalDirectory( required string path ) {
+		return ReReplace( ListChangeDelims( GetCanonicalPath( arguments.path ), "/", "\" ), "/+$", "" ) & "/";
 	}
 
 	private void function _ensureDirectoryExists( required string dir ){

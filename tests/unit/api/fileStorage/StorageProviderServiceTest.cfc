@@ -97,6 +97,28 @@ component extends="testbox.system.BaseSpec"{
 				expect( callLog[1] ).toBe( { validationResult=validationResult, configuration=configuration } );
 			} );
 		} );
+
+		describe( "deciding whether an object can be used as a storage provider", function(){
+			it( "should accept an instance of a class that implements the storage provider interface", function(){
+				var service  = _getService();
+				var provider = CreateObject( "component", "preside.system.services.fileStorage.FileSystemStorageProvider" );
+
+				expect( service.isStorageProvider( provider ) ).toBeTrue();
+			} );
+
+			it( "should reject any other service", function(){
+				var service = _getService();
+
+				expect( service.isStorageProvider( service ) ).toBeFalse();
+			} );
+
+			it( "should reject values that are not objects", function(){
+				var service = _getService();
+
+				expect( service.isStorageProvider( "formBuilderStorageProvider" ) ).toBeFalse();
+				expect( service.isStorageProvider( {} ) ).toBeFalse();
+			} );
+		} );
 	}
 
 /************************************ HELPERS ************************************************/
