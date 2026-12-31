@@ -317,4 +317,46 @@ component output="false" extends="tests.resources.HelperObjects.PresideTestCase"
 
 		super.assertEquals( [], rules );
 	}
+
+	function test26_getRulesForField_shouldReturnConditionalRequiredRule_whenFieldHasInsertOnlyGenerator(){
+		var expected = [ {
+			  fieldName       = "legal_name"
+			, validator       = "required"
+			, serverCondition = "StructKeyExists( arguments.data, 'id' ) && Len( Trim( arguments.data.id ) )"
+			, clientCondition = "${id}.length > 0 && $.trim( ${id}.val() ).length > 0"
+			, message         = "preside-objects.test:validation.legal_name.required.message"
+		} ];
+		var rules = generator.getRulesForField( objectName="test", fieldName="legal_name", fieldAttributes={
+			  required  = true
+			, generator = "method:legalNameSameAsLabel"
+			, generate  = "insert"
+		} );
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test27_getRulesForField_shouldReturnRequiredRule_whenFieldHasGeneratorWithGenerateNever(){
+		var expected = [ {
+			  fieldName = "legal_name"
+			, validator = "required"
+			, message   = "preside-objects.test:validation.legal_name.required.message"
+		} ];
+		var rules = generator.getRulesForField( objectName="test", fieldName="legal_name", fieldAttributes={
+			  required  = true
+			, generator = "method:legalNameSameAsLabel"
+			, generate  = "never"
+		} );
+
+		super.assertEquals( expected, rules );
+	}
+
+	function test28_getRulesForField_shouldNotReturnRequiredRule_whenFieldHasGeneratorWithGenerateAlways(){
+		var rules = generator.getRulesForField( objectName="test", fieldName="legal_name", fieldAttributes={
+			  required  = true
+			, generator = "method:legalNameSameAsLabel"
+			, generate  = "always"
+		} );
+
+		super.assertEquals( [], rules );
+	}
 }
