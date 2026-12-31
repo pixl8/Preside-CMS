@@ -405,6 +405,7 @@
 			var auditCall = loginService.$callLog().$audit[ 1 ];
 			super.assertEquals( "", auditCall.userId ?: "" );
 			super.assertEquals( "password_reset_rate_limited", auditCall.action ?: "" );
+			super.assert( auditCall.allowAnonymous ?: false, "Rate limit audits must be recorded without an admin user" );
 
 			loginService.$( "$getPresideSetting", 0 );
 		</cfscript>
@@ -446,6 +447,38 @@
 			super.assert( loginService.sendPasswordResetInstructions( loginId=testUsers[2].loginId, ipAddress="203.0.113.10" ) );
 			super.assertEquals( 1, ArrayLen( mockEmailService.$callLog().send ) );
 			super.assertEquals( testUsers[2].id, mockEmailService.$callLog().send[ 1 ].recipientId );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test36_login_shouldAuditLockoutForUnknownLoginId" returntype="void">
+		<cfscript>
+			loginService.$( "$audit" );
+			loginService.$( "$getPresideSetting" ).$callback( function() {
+				var settingName = arguments.setting ?: ( arguments[ 2 ] ?: "" );
+
+				if ( settingName == "login_max_attempts" ) {
+					return 1;
+				}
+				if ( settingName == "login_lockout_minutes" ) {
+					return 15;
+				}
+				if ( settingName == "login_lockout_by_account" ) {
+					return true;
+				}
+
+				return arguments.default ?: ( arguments[ 3 ] ?: 0 );
+			} );
+
+			super.assertFalse( loginService.login( loginId="no-such-user", password="whatever" ) );
+
+			var auditCalls = loginService.$callLog().$audit ?: [];
+
+			super.assertEquals( 1, ArrayLen( auditCalls ) );
+			super.assertEquals( "login_lockout", auditCalls[ 1 ].action ?: "" );
+			super.assertEquals( "", auditCalls[ 1 ].userId ?: "" );
+			super.assert( auditCalls[ 1 ].allowAnonymous ?: false, "Lockout audits must be recorded without an admin user" );
+
+			loginService.$( "$getPresideSetting", 0 );
 		</cfscript>
 	</cffunction>
 

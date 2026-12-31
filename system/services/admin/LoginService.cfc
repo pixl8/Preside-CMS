@@ -471,11 +471,12 @@ component displayName="Admin login service" {
 
 		if ( attemptCount >= maxAttempts ) {
 			$audit(
-				  userId = ""
-				, source = "login"
-				, action = "password_reset_rate_limited"
-				, type   = "user"
-				, detail = { ip_address=arguments.ipAddress, count=attemptCount }
+				  userId         = ""
+				, source         = "login"
+				, action         = "password_reset_rate_limited"
+				, type           = "user"
+				, detail         = { ip_address=arguments.ipAddress, count=attemptCount }
+				, allowAnonymous = true
 			);
 			_raiseAdminLoginSecurityAlert(
 				  eventType = "password_reset_rate_limited"
@@ -1369,11 +1370,12 @@ component displayName="Admin login service" {
 
 		if ( isLocked && attemptCount == arguments.maxAttempts ) {
 			$audit(
-				  userId = arguments.userId
-				, source = "login"
-				, action = "login_lockout"
-				, type   = "user"
-				, detail = arguments.detail
+				  userId         = arguments.userId
+				, source         = "login"
+				, action         = "login_lockout"
+				, type           = "user"
+				, detail         = arguments.detail
+				, allowAnonymous = true
 			);
 			_raiseAdminLoginSecurityAlert(
 				  eventType = "login_lockout"
