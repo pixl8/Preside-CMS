@@ -32,23 +32,31 @@ component displayName="Audit Service" {
 	 *
 	 */
 	public void function log(
-		  string userId = ""
-		, required string action
-		, required string type
-		,          string recordId = ""
-		,          any    detail   = {}
+		           string  userId         = ""
+		, required string  action
+		, required string  type
+		,          string  recordId       = ""
+		,          any     detail         = {}
+		,          boolean allowAnonymous = false
+		,          string  userIp         = cgi.remote_addr
 	) {
+		var hasUser = Len( Trim( arguments.userId ) ) > 0;
+
+		if ( !hasUser && !arguments.allowAnonymous ) {
+			return;
+		}
+
 		var data = {
 			  detail     = SerializeJSON( arguments.detail )
 			, action     = arguments.action
 			, type       = arguments.type
 			, record_id  = arguments.recordId
 			, uri        = cgi.request_url
-			, user_ip    = cgi.remote_addr
+			, user_ip    = arguments.userIp
 			, user_agent = cgi.http_user_agent
 		};
 
-		if ( Len( Trim( arguments.userId ) ) ) {
+		if ( hasUser ) {
 			data.user = arguments.userId;
 		}
 

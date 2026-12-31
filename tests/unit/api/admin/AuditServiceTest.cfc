@@ -58,6 +58,58 @@
 		</cfscript>
 	</cffunction>
 
+	<cffunction name="test02_log_shouldNotRecordEntryWhenThereIsNoAdminUser" returntype="void">
+		<cfscript>
+			var auditService = _getAuditService();
+
+			auditService.log( action="add_asset", type="assetmanager" );
+			auditService.log( action="add_asset", type="assetmanager", userId="" );
+			auditService.log( action="add_asset", type="assetmanager", userId=" " );
+
+			super.assertEquals( 0, _selectData( objectName="audit_log" ).recordCount );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test03_log_shouldRecordEntryWithoutUserWhenAnonymousIsAllowed" returntype="void">
+		<cfscript>
+			var records = "";
+
+			_getAuditService().log( action="login_lockout", type="user", userId="", detail={ login_id="unknown" }, allowAnonymous=true );
+
+			records = _selectData( objectName="audit_log" );
+
+			super.assertEquals( 1, records.recordCount );
+			super.assertEquals( "login_lockout", records.action );
+			super.assertEquals( "", records.user );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test04_log_shouldRecordUserWhenAnonymousIsAllowedAndUserIsKnown" returntype="void">
+		<cfscript>
+			var records = "";
+
+			_getAuditService().log( action="login_lockout", type="user", userId=testUsers[ 1 ].id, allowAnonymous=true );
+
+			records = _selectData( objectName="audit_log" );
+
+			super.assertEquals( 1, records.recordCount );
+			super.assertEquals( testUsers[ 1 ].id, records.user );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test05_log_shouldRecordSuppliedIpAddress" returntype="void">
+		<cfscript>
+			var records = "";
+
+			_getAuditService().log( action="password_reset_instructions_sent", type="user", allowAnonymous=true, userIp="203.0.113.10" );
+
+			records = _selectData( objectName="audit_log" );
+
+			super.assertEquals( 1, records.recordCount );
+			super.assertEquals( "203.0.113.10", records.user_ip );
+		</cfscript>
+	</cffunction>
+
 <!--- private --->
 	<cffunction name="_getAuditService" access="private" returntype="any" output="false">
 		<cfreturn new preside.system.services.admin.AuditService( dao=_getPresideObjectService().getObject( "audit_log" ) ) />

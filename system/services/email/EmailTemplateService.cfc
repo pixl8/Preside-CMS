@@ -402,6 +402,7 @@ component {
 		,          string  id               = ""
 		,          boolean isDraft          = false
 		,          boolean forcePublication = false
+		,          boolean audit            = true
 	) {
 		transaction {
 			if ( Len( Trim( arguments.id ) ) ) {
@@ -414,12 +415,14 @@ component {
 				);
 
 				if ( updated ) {
-					$audit(
-						  action   = arguments.isDraft ? "saveDraftEmailTemplate" : "editEmailTemplate"
-						, type     = "emailtemplate"
-						, recordId = arguments.id
-						, detail   = { isSystemEmail = _getSystemEmailTemplateService().templateExists( id ) }
-					);
+					if ( arguments.audit ) {
+						$audit(
+							  action   = arguments.isDraft ? "saveDraftEmailTemplate" : "editEmailTemplate"
+							, type     = "emailtemplate"
+							, recordId = arguments.id
+							, detail   = { isSystemEmail = _getSystemEmailTemplateService().templateExists( id ) }
+						);
+					}
 
 					_getTemplateCache().clear( "savedrawhtml" & arguments.id );
 
@@ -449,12 +452,14 @@ component {
 				, insertManyToManyRecords = true
 			);
 			newId = newId ?: "";
-			$audit(
-				  action   = arguments.isDraft ? "createDraftEmailTemplate" : "insertEmailTemplate"
-				, type     = "emailtemplate"
-				, recordId = newId
-				, detail   = { isSystemEmail = _getSystemEmailTemplateService().templateExists( id ) }
-			);
+			if ( arguments.audit ) {
+				$audit(
+					  action   = arguments.isDraft ? "createDraftEmailTemplate" : "insertEmailTemplate"
+					, type     = "emailtemplate"
+					, recordId = newId
+					, detail   = { isSystemEmail = _getSystemEmailTemplateService().templateExists( id ) }
+				);
+			}
 
 			return arguments.template.id ?: newId;
 		}
@@ -791,7 +796,7 @@ component {
 			};
 		}
 
-		return saveTemplate( id=arguments.templateId, template=updatedData, isDraft=( template._version_is_draft ?: false ) );
+		return saveTemplate( id=arguments.templateId, template=updatedData, isDraft=( template._version_is_draft ?: false ), audit=false );
 	}
 
 	/**

@@ -168,6 +168,19 @@ component extends="resources.HelperObjects.PresideBddTestCase" {
 				});
 			} );
 
+			it( "should record one audit entry when an existing template is edited", function(){
+				var service = _getService();
+				var id      = CreateUUId();
+
+				mockTemplateDao.$( "updateData", 1 );
+
+				service.saveTemplate( id=id, template={ name="Some template" } );
+
+				expect( service.$callLog()[ "$audit" ].len() ).toBe( 1 );
+				expect( service.$callLog()[ "$audit" ][ 1 ].action ).toBe( "editEmailTemplate" );
+				expect( service.$callLog()[ "$audit" ][ 1 ].recordId ).toBe( id );
+			} );
+
 		} );
 
 		describe( "updateScheduledSendFields()", function(){
@@ -663,6 +676,50 @@ component extends="resources.HelperObjects.PresideBddTestCase" {
 				expect( service.$callLog().saveTemplate.len() ).toBe( 1 );
 				expect( service.$callLog().saveTemplate[1].id ?: "" ).toBe( templateId );
 				expect( service.$callLog().saveTemplate[1].template.schedule_sent ?: "" ).toBe( false );
+			} );
+
+			it( "should save the next send date without recording an audit entry when a repeating schedule is maintained", function(){
+				var service    = _getService();
+				var templateId = CreateUUId();
+				var nowish     = Now();
+				var template   = {
+					  sending_method      = "scheduled"
+					, schedule_type       = "repeat"
+					, schedule_measure    = 1
+					, schedule_unit       = "day"
+					, schedule_start_date = DateAdd( "n", -5, nowish )
+					, schedule_end_date   = DateAdd( "d", 2, nowish )
+				};
+
+				service.$( "getTemplate", template );
+				service.$( "_getNow", nowish );
+				mockTemplateDao.$( "updateData", 1 );
+
+				service.updateScheduledSendFields( templateId=templateId );
+
+				expect( mockTemplateDao.$callLog().updateData.len() ).toBe( 1 );
+				expect( mockTemplateDao.$callLog().updateData[ 1 ].id ).toBe( templateId );
+				expect( IsDate( mockTemplateDao.$callLog().updateData[ 1 ].data.schedule_next_send_date ) ).toBeTrue();
+				expect( service.$callLog()[ "$audit" ].len() ).toBe( 0 );
+			} );
+
+			it( "should mark a one-time schedule as sent without recording an audit entry", function(){
+				var service    = _getService();
+				var templateId = CreateUUId();
+				var template   = {
+					  sending_method = "scheduled"
+					, schedule_type  = "fixeddate"
+					, schedule_date  = DateAdd( "n", -5, Now() )
+				};
+
+				service.$( "getTemplate", template );
+				mockTemplateDao.$( "updateData", 1 );
+
+				service.updateScheduledSendFields( templateId=templateId, markAsSent=true );
+
+				expect( mockTemplateDao.$callLog().updateData.len() ).toBe( 1 );
+				expect( mockTemplateDao.$callLog().updateData[ 1 ].data.schedule_sent ).toBeTrue();
+				expect( service.$callLog()[ "$audit" ].len() ).toBe( 0 );
 			} );
 		} );
 
