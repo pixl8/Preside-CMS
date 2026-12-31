@@ -128,11 +128,20 @@ component output="false" singleton=true {
 		}
 
 		// required
-		if ( IsBoolean( field.required ) and field.required
-			 and not ListFindNoCase( "datecreated,datemodified", arguments.fieldName )
-			 and ( not Len( Trim( field.generator ) ) or field.generator eq "none" )
-		) {
-			ArrayAppend( rules, { fieldName=arguments.fieldName, validator="required" } );
+		if ( IsBoolean( field.required ) && field.required && !ListFindNoCase( "datecreated,datemodified", arguments.fieldName ) ) {
+			var hasGenerator = Len( Trim( field.generator ) ) && field.generator != "none";
+			var generate     = Len( Trim( field.generate ) ) ? field.generate : ( hasGenerator ? "always" : "never" );
+
+			if ( !hasGenerator || generate == "never" ) {
+				ArrayAppend( rules, { fieldName=arguments.fieldName, validator="required" } );
+			} else if ( generate == "insert" ) {
+				ArrayAppend( rules, {
+					  fieldName       = arguments.fieldName
+					, validator       = "required"
+					, serverCondition = "StructKeyExists( arguments.data, 'id' ) && Len( Trim( arguments.data.id ) )"
+					, clientCondition = "${id}.length > 0 && $.trim( ${id}.val() ).length > 0"
+				} );
+			}
 		}
 
 		// types
