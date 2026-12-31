@@ -12,7 +12,7 @@ component {
 		var storagePrivate  = booleanFormat( rc.fileIsPrivate ?: false );
 		var allowAccess     = !( storagePrivate ?: false ) || event.isAdminUser();
 
-		if ( !Len( Trim( storageProvider ) ) || !Len( Trim( storagePath ) ) ) {
+		if ( !Len( Trim( storageProvider ) ) || !Len( Trim( storagePath ) ) || Find( ".", storageProvider ) ) {
 			event.notFound();
 		}
 
@@ -22,7 +22,18 @@ component {
 			event.notFound();
 		}
 
-		if ( !storageProvider.objectExists( path=storagePath, private=storagePrivate ) ) {
+		if ( !storageProviderService.isStorageProvider( storageProvider ) ) {
+			event.notFound();
+		}
+
+		var fileExists = false;
+		try {
+			fileExists = storageProvider.objectExists( path=storagePath, private=storagePrivate );
+		} catch( "storageProvider.invalidPath" e ) {
+			event.notFound();
+		}
+
+		if ( !fileExists ) {
 			event.notFound();
 		}
 

@@ -495,6 +495,64 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			} );
 
 		} );
+
+		describe( "private files kept in a folder inside the public folder", function(){
+
+			it( "should reject public requests for files in the nested private folder", function(){
+				var provider     = _getNestedPrivateStorageProvider();
+				var blockedPaths = [
+					  "private/form/secret.txt"
+					, "/private/form/secret.txt"
+					, "//private/form/secret.txt"
+					, "/./private/form/secret.txt"
+					, "/PRIVATE/form/secret.txt"
+					, "\private\form\secret.txt"
+					, " /private/form/secret.txt "
+					, "/private"
+					, "/private/"
+				];
+
+				for( var blockedPath in blockedPaths ) {
+					expect( _throwsInvalidPath( provider, "objectExists"      , { path=blockedPath } ) ).toBeTrue( "objectExists allowed [#blockedPath#]" );
+					expect( _throwsInvalidPath( provider, "getObject"         , { path=blockedPath } ) ).toBeTrue( "getObject allowed [#blockedPath#]" );
+					expect( _throwsInvalidPath( provider, "getObjectInfo"     , { path=blockedPath } ) ).toBeTrue( "getObjectInfo allowed [#blockedPath#]" );
+					expect( _throwsInvalidPath( provider, "getObjectLocalPath", { path=blockedPath } ) ).toBeTrue( "getObjectLocalPath allowed [#blockedPath#]" );
+				}
+			} );
+
+			it( "should still serve the nested private files when private access is requested", function(){
+				var provider = _getNestedPrivateStorageProvider();
+
+				expect( provider.objectExists( path="/form/secret.txt", private=true ) ).toBeTrue();
+				expect( ToString( provider.getObject( path="/form/secret.txt", private=true ) ) ).toBe( "secret" );
+			} );
+
+			it( "should still serve public files, including those in folders whose names start with the private folder name", function(){
+				var provider = _getNestedPrivateStorageProvider();
+
+				expect( provider.objectExists( path="/public.txt" ) ).toBeTrue();
+				expect( provider.objectExists( path="/private-stuff/public.txt" ) ).toBeTrue();
+				expect( provider.objectExists( path="/form/private/public.txt" ) ).toBeTrue();
+			} );
+
+			it( "should still move files between the public folder and the nested private folder", function(){
+				var provider = _getNestedPrivateStorageProvider();
+
+				provider.moveObject( originalPath="/public.txt", originalIsPrivate=false, newPath="/moved.txt", newIsPrivate=true );
+				expect( provider.objectExists( path="/moved.txt", private=true ) ).toBeTrue();
+
+				provider.moveObject( originalPath="/moved.txt", originalIsPrivate=true, newPath="/public.txt", newIsPrivate=false );
+				expect( provider.objectExists( path="/public.txt" ) ).toBeTrue();
+			} );
+
+			it( "should not restrict public requests when the private folder is the public folder", function(){
+				var provider = _getStorageProvider( privateDirectory="/tests/resources/fileStorage/storage/" );
+
+				expect( provider.objectExists( path="/testFile.txt" ) ).toBeTrue();
+				expect( provider.objectExists( path="/testFile.txt", private=true ) ).toBeTrue();
+			} );
+
+		} );
 	}
 
 
@@ -512,6 +570,34 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 			, privateDirectory = arguments.privateDirectory
 			, rootUrl          = arguments.rootUrl
 		);
+	}
+
+	private any function _getNestedPrivateStorageProvider() {
+		var rootDirectory = "/tests/resources/fileStorage/nested-" & CreateUUId() & "/";
+		var provider      = _getStorageProvider( rootDirectory=rootDirectory, privateDirectory=rootDirectory & "private/" );
+
+		tmpDir = rootDirectory;
+
+		DirectoryCreate( rootDirectory & "private/form", true, true );
+		DirectoryCreate( rootDirectory & "private-stuff", true, true );
+		DirectoryCreate( rootDirectory & "form/private", true, true );
+
+		FileWrite( rootDirectory & "private/form/secret.txt" , "secret" );
+		FileWrite( rootDirectory & "public.txt"              , "public" );
+		FileWrite( rootDirectory & "private-stuff/public.txt", "public" );
+		FileWrite( rootDirectory & "form/private/public.txt" , "public" );
+
+		return provider;
+	}
+
+	private boolean function _throwsInvalidPath( required any provider, required string methodName, required struct args ) {
+		try {
+			invoke( arguments.provider, arguments.methodName, arguments.args );
+		} catch( "storageProvider.invalidPath" e ) {
+			return true;
+		} catch( any e ) {}
+
+		return false;
 	}
 
 	private void function _cleanup() {

@@ -45,6 +45,10 @@ component {
 		return provider.validate( validationResult=arguments.validationResult, configuration=arguments.configuration );
 	}
 
+	public boolean function isStorageProvider( required any storageProvider ) {
+		return IsObject( arguments.storageProvider ) && IsInstanceOf( arguments.storageProvider, "preside.system.services.fileStorage.StorageProvider" );
+	}
+
 	public boolean function providerSupportsFileSystem( required any storageProvider ) {
 		if ( !StructKeyExists( arguments.storageProvider, "__supportsFileSystem" ) ) {
 			var meta = getComponentMetadata( arguments.storageProvider );
