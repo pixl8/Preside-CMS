@@ -705,6 +705,11 @@ component {
 		if (args.orderBy is 'label') {
 			args.orderBy = labelField;
 		}
+		args.orderBy = sanitizeOrderBy(
+			  objectName = arguments.objectName
+			, orderBy    = args.orderBy
+			, fallback   = labelField
+		);
 		var idField            = Len( Trim( arguments.idField ) ) ? arguments.idField : _getPresideOBjectService().getIdField( arguments.objectName );
 		var replacedLabelField = !Find( ".", labelField ) ? "#arguments.objectName#.${labelfield} as label" : "${labelfield} as label";
 		if ( len( arguments.labelRenderer ) ) {
@@ -716,11 +721,6 @@ component {
 			args.selectFields.delete( "id" );
 		}
 		args.selectFields.append( "#arguments.objectName#.#idField# as id" );
-		args.orderBy = sanitizeOrderBy(
-			  objectName = arguments.objectName
-			, orderBy    = args.orderBy
-			, fallback   = labelField
-		);
 		args.orderBy = _prependPreferredValueSort(
 			  objectName  = arguments.objectName
 			, orderBy     = args.orderBy

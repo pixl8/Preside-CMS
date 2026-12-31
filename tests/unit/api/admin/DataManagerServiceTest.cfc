@@ -510,6 +510,100 @@ component extends="tests.resources.HelperObjects.PresideBddTestCase" {
 				) ).toBe( "label" );
 			} );
 		} );
+
+		describe( "Sort order of records in an ajax select control", function(){
+			it( "should keep the sort order defined by the label renderer and ignore the requested one", function(){
+				var rendererOrder      = "__event_is_future desc, abs( datediff( ems_event.date, {ts '2026-12-29 00:00:00'} ) ), ems_event.name";
+				var dataManagerService = _getAjaxSelectService( rendererOrderBy=rendererOrder );
+
+				dataManagerService.getRecordsForAjaxSelect(
+					  objectName    = "ems_event"
+					, labelRenderer = "ems_event"
+					, orderBy       = "field( id, 'a' ), abs( 1 )"
+				);
+
+				expect( _getSelectDataOrderBy() ).toBe( rendererOrder );
+			} );
+
+			it( "should sort the preferred value first and then use the label renderer order", function(){
+				var rendererOrder      = "__event_is_future desc, ems_event.name";
+				var dataManagerService = _getAjaxSelectService( rendererOrderBy=rendererOrder );
+
+				dataManagerService.getRecordsForAjaxSelect(
+					  objectName    = "ems_event"
+					, labelRenderer = "ems_event"
+					, preferValue   = "o'brien"
+				);
+
+				expect( _getSelectDataOrderBy() ).toBe( "CASE WHEN ems_event.id = 'o''brien' THEN 0 ELSE 1 END, " & rendererOrder );
+			} );
+
+			it( "should strip a requested expression when there is no label renderer", function(){
+				var dataManagerService = _getAjaxSelectService();
+
+				dataManagerService.getRecordsForAjaxSelect(
+					  objectName = "ems_event"
+					, orderBy    = "abs( 1 ), field( id, 'a' ), date desc"
+				);
+				expect( _getSelectDataOrderBy() ).toBe( "date desc" );
+
+				dataManagerService = _getAjaxSelectService();
+				dataManagerService.getRecordsForAjaxSelect( objectName="ems_event", orderBy="abs( 1 )" );
+				expect( _getSelectDataOrderBy() ).toBe( "name" );
+			} );
+
+			it( "should strip a requested expression when the label renderer defines no order", function(){
+				var dataManagerService = _getAjaxSelectService();
+
+				dataManagerService.getRecordsForAjaxSelect(
+					  objectName    = "ems_event"
+					, labelRenderer = "renderer_without_order"
+					, orderBy       = "abs( 1 ), field( id, 'a' ), date desc"
+				);
+				expect( _getSelectDataOrderBy() ).toBe( "date desc" );
+
+				dataManagerService = _getAjaxSelectService();
+				dataManagerService.getRecordsForAjaxSelect(
+					  objectName    = "ems_event"
+					, labelRenderer = "renderer_without_order"
+					, orderBy       = "abs( 1 )"
+				);
+				expect( _getSelectDataOrderBy() ).toBe( "name" );
+			} );
+		} );
+	}
+
+	private any function _getAjaxSelectService( string rendererOrderBy="" ) {
+		var dataManagerService = _getService();
+		var labelRenderer      = createMock( "preside.system.services.rendering.LabelRendererService" ).init();
+		var mockColdbox        = createStub();
+		var orderBy            = arguments.rendererOrderBy;
+
+		_stubOrderByFields( [ "id", "name", "date" ] );
+		mockPoService.$( "getLabelField", "name" );
+		mockPoService.$( "getIdField", "id" );
+		mockPoService.$( "selectData", QueryNew( "id,label" ) );
+
+		mockColdbox.$( method="handlerExists", callback=function(){
+			var handler = arguments.event ?: ( arguments[ 1 ] ?: "" );
+
+			return ListLast( handler, "." ) != "_orderBy" || Len( orderBy ) > 0;
+		} );
+		mockColdbox.$( method="runEvent", callback=function(){
+			if ( ListLast( arguments.event, "." ) == "_orderBy" ) {
+				return orderBy;
+			}
+
+			return [ "ems_event.name as label" ];
+		} );
+		labelRenderer.$( "$getColdbox", mockColdbox );
+		dataManagerService.$( "_getLabelRendererService", labelRenderer );
+
+		return dataManagerService;
+	}
+
+	private string function _getSelectDataOrderBy() {
+		return mockPoService.$callLog().selectData[ 1 ].orderBy;
 	}
 
 	private void function _stubOrderByFields( required array fieldNames ) {
