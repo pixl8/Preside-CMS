@@ -482,6 +482,42 @@
 		</cfscript>
 	</cffunction>
 
+	<cffunction name="test37_sendPasswordResetInstructions_shouldAuditRecipientAndRequesterIpWithoutNamingRecipientAsActor" returntype="void">
+		<cfscript>
+			loginService.$( "$audit" );
+			mockEmailService.$reset();
+			mockEmailService.$( "send" );
+
+			super.assert( loginService.sendPasswordResetInstructions( loginId=testUsers[ 2 ].loginId, ipAddress="203.0.113.10" ) );
+
+			var auditCalls = loginService.$callLog().$audit;
+
+			super.assertEquals( 1, ArrayLen( auditCalls ) );
+			super.assertEquals( "password_reset_instructions_sent", auditCalls[ 1 ].action );
+			super.assertEquals( "", auditCalls[ 1 ].userId ?: "" );
+			super.assertEquals( testUsers[ 2 ].id, auditCalls[ 1 ].recordId ?: "" );
+			super.assertEquals( "203.0.113.10", auditCalls[ 1 ].userIp ?: "" );
+			super.assert( auditCalls[ 1 ].allowAnonymous ?: false );
+		</cfscript>
+	</cffunction>
+
+	<cffunction name="test38_resendPasswordResetInstructions_shouldAuditRecipientWithoutNamingRecipientAsActor" returntype="void">
+		<cfscript>
+			loginService.$( "$audit" );
+			mockEmailService.$reset();
+			mockEmailService.$( "send" );
+
+			loginService.resendPasswordResetInstructions( testUsers[ 2 ].id );
+
+			var auditCalls = loginService.$callLog().$audit;
+
+			super.assertEquals( 1, ArrayLen( auditCalls ) );
+			super.assertEquals( "", auditCalls[ 1 ].userId ?: "" );
+			super.assertEquals( testUsers[ 2 ].id, auditCalls[ 1 ].recordId ?: "" );
+			super.assert( auditCalls[ 1 ].allowAnonymous ?: false );
+		</cfscript>
+	</cffunction>
+
 <!--- private --->
 	<cffunction name="_wipeTestData" access="private" returntype="void" output="false">
 		<cfscript>

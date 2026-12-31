@@ -213,7 +213,7 @@ component extends="preside.system.base.AdminHandler" {
 			var taskId     = createTask(
 				  event                = "admin.assetManager.trashAssetsInBgThread"
 				, runNow               = true
-				, args                 = { assetIds=assetIds, folderId=folderId }
+				, args                 = { assetIds=assetIds, folderId=folderId, auditUserId=event.getAdminUserId() }
 				, adminOwner           = event.getAdminUserId()
 				, title                = "cms:assetmanager.trash.assets.task.title"
 				, returnUrl            = event.buildAdminLink( linkTo="assetManager", queryString="folder=" & folderId )
@@ -268,9 +268,9 @@ component extends="preside.system.base.AdminHandler" {
 			}
 			try {
 				if ( permanent ) {
-					assetManagerService.permanentlyDeleteAsset( assetId );
+					assetManagerService.permanentlyDeleteAsset( id=assetId, auditUserId=args.auditUserId ?: "" );
 				} else {
-					assetManagerService.trashAsset( assetId );
+					assetManagerService.trashAsset( id=assetId, auditUserId=args.auditUserId ?: "" );
 				}
 			} catch ( any e ) {
 				logError( e );
@@ -310,7 +310,7 @@ component extends="preside.system.base.AdminHandler" {
 				var taskId = createTask(
 					  event                = "admin.assetManager.moveAssetsInBgThread"
 					, runNow               = true
-					, args                 = { assetIds=assetIds, folderId=folderId, fromFolder=fromFolder }
+					, args                 = { assetIds=assetIds, folderId=folderId, fromFolder=fromFolder, auditUserId=event.getAdminUserId() }
 					, adminOwner           = event.getAdminUserId()
 					, title                = "cms:assetmanager.move.assets.task.title"
 					, returnUrl            = event.buildAdminLink( linkTo="assetManager", queryString="folder=" & fromFolder )
@@ -343,10 +343,11 @@ component extends="preside.system.base.AdminHandler" {
 		}
 
 		assetManagerService.moveAssetsInBgThread(
-			  assetIds   = assetIds
-			, toFolder   = folderId
-			, logger     = arguments.logger ?: NullValue()
-			, progress   = arguments.progress ?: NullValue()
+			  assetIds    = assetIds
+			, toFolder    = folderId
+			, auditUserId = args.auditUserId ?: ""
+			, logger      = arguments.logger ?: NullValue()
+			, progress    = arguments.progress ?: NullValue()
 		);
 
 		if ( canLog ) {
@@ -366,7 +367,7 @@ component extends="preside.system.base.AdminHandler" {
 			var taskId = createTask(
 				  event                = "admin.assetManager.restoreAssetsInBgThread"
 				, runNow               = true
-				, args                 = { assetIds=assetIds, folderId=folderId }
+				, args                 = { assetIds=assetIds, folderId=folderId, auditUserId=event.getAdminUserId() }
 				, adminOwner           = event.getAdminUserId()
 				, title                = "cms:assetmanager.restore.assets.task.title"
 				, returnUrl            = event.buildAdminLink( linkTo="assetManager", queryString="folder=trash" )
@@ -413,11 +414,12 @@ component extends="preside.system.base.AdminHandler" {
 		}
 
 		assetManagerService.restoreAssets(
-			  assetIds   = assetIds
-			, folderId   = folderId
-			, skipErrors = true
-			, logger     = arguments.logger   ?: NullValue()
-			, progress   = arguments.progress ?: NullValue()
+			  assetIds    = assetIds
+			, folderId    = folderId
+			, skipErrors  = true
+			, auditUserId = args.auditUserId   ?: ""
+			, logger      = arguments.logger   ?: NullValue()
+			, progress    = arguments.progress ?: NullValue()
 		);
 
 		if ( canInfo ) {

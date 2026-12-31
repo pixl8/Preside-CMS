@@ -271,6 +271,17 @@ component {
 		return translateResource( uri="auditlog.userprofile:#action#.message", data=[ userLink, recordLink ] );
 	}
 
+	private string function password_reset_instructions_sent( event, rc, prc, args={} ) {
+		var recordId      = args.record_id ?: "";
+		var recipientLink = _linkedAdminText( args.userLink ?: "", args.known_as ?: "" );
+
+		if ( !isEmptyString( recordId ) ) {
+			recipientLink = _linkedAdminText( event.buildAdminLink( linkTo="usermanager.viewUser", queryString="id=" & recordId ), renderLabel( "security_user", recordId ) );
+		}
+
+		return translateResource( uri="auditlog.user:password_reset_instructions_sent.message", data=[ recipientLink ] );
+	}
+
 	private string function formbuilder( event, rc, prc, args={} ) {
 		if ( !isFeatureEnabled( "formbuilder" ) ) {
 			return "";

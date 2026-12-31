@@ -38,6 +38,7 @@ component displayName="Audit Service" {
 		,          string  recordId       = ""
 		,          any     detail         = {}
 		,          boolean allowAnonymous = false
+		,          string  userIp         = cgi.remote_addr
 	) {
 		var hasUser = Len( Trim( arguments.userId ) ) > 0;
 
@@ -51,7 +52,7 @@ component displayName="Audit Service" {
 			, type       = arguments.type
 			, record_id  = arguments.recordId
 			, uri        = cgi.request_url
-			, user_ip    = cgi.remote_addr
+			, user_ip    = arguments.userIp
 			, user_agent = cgi.http_user_agent
 		};
 

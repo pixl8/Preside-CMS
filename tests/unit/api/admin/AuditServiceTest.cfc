@@ -97,6 +97,19 @@
 		</cfscript>
 	</cffunction>
 
+	<cffunction name="test05_log_shouldRecordSuppliedIpAddress" returntype="void">
+		<cfscript>
+			var records = "";
+
+			_getAuditService().log( action="password_reset_instructions_sent", type="user", allowAnonymous=true, userIp="203.0.113.10" );
+
+			records = _selectData( objectName="audit_log" );
+
+			super.assertEquals( 1, records.recordCount );
+			super.assertEquals( "203.0.113.10", records.user_ip );
+		</cfscript>
+	</cffunction>
+
 <!--- private --->
 	<cffunction name="_getAuditService" access="private" returntype="any" output="false">
 		<cfreturn new preside.system.services.admin.AuditService( dao=_getPresideObjectService().getObject( "audit_log" ) ) />

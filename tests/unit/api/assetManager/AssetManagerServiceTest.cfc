@@ -520,6 +520,98 @@ component extends="testbox.system.BaseSpec"{
 
 		} );
 
+		describe( "Auditing asset changes made in a background task", function(){
+
+			it( "should record the supplied admin user when assets are moved", function(){
+				var service  = _getService();
+				var assetIds = [ CreateUUId(), CreateUUId() ];
+				var folderId = CreateUUId();
+				var userId   = CreateUUId();
+
+				service.$( "$audit" );
+				service.$( "getFolder", QueryNew( "id,label", "varchar,varchar", [ [ folderId, "Test folder" ] ] ) );
+				service.$( "areAssetsAllowedInFolder", true );
+				service.$( "ensureAssetsAreInCorrectLocation", true );
+				mockAssetDao.$( "updateData", 1 );
+
+				service.moveAssetsInBgThread( assetIds=assetIds, toFolder=folderId, auditUserId=userId );
+
+				var auditCalls = service.$callLog()[ "$audit" ];
+
+				expect( ArrayLen( auditCalls ) ).toBe( 1 );
+				expect( auditCalls[ 1 ].action ).toBe( "move_assets" );
+				expect( auditCalls[ 1 ].userId ).toBe( userId );
+				expect( auditCalls[ 1 ].detail ).toBe( { assetIds=assetIds, toFolder=folderId } );
+			} );
+
+			it( "should record the supplied admin user when an asset is trashed", function(){
+				var service = _getServiceForDeletion();
+				var assetId = CreateUUId();
+				var userId  = CreateUUId();
+
+				mockAssetDao.$( "selectData", QueryNew( "id,storage_path,title,asset_folder,active_version", "varchar,varchar,varchar,varchar,varchar", [ [ assetId, "/test.png", "Test", "folder", "" ] ] ) );
+
+				service.trashAsset( id=assetId, auditUserId=userId );
+
+				var auditCalls = service.$callLog()[ "$audit" ];
+
+				expect( ArrayLen( auditCalls ) ).toBe( 1 );
+				expect( auditCalls[ 1 ].action ).toBe( "trash_asset" );
+				expect( auditCalls[ 1 ].userId ).toBe( userId );
+			} );
+
+			it( "should record the supplied admin user when an asset is permanently deleted", function(){
+				var service = _getServiceForDeletion();
+				var assetId = CreateUUId();
+				var userId  = CreateUUId();
+
+				mockAssetDao.$( "selectData", QueryNew( "id,trashed_path,title,asset_folder", "varchar,varchar,varchar,varchar", [ [ assetId, "/test.png", "Test", "folder" ] ] ) );
+
+				service.permanentlyDeleteAsset( id=assetId, auditUserId=userId );
+
+				var auditCalls = service.$callLog()[ "$audit" ];
+
+				expect( ArrayLen( auditCalls ) ).toBe( 1 );
+				expect( auditCalls[ 1 ].action ).toBe( "permanently_delete_asset" );
+				expect( auditCalls[ 1 ].userId ).toBe( userId );
+			} );
+
+			it( "should record the supplied admin user when assets are restored", function(){
+				var service  = _getServiceForDeletion();
+				var assetId  = CreateUUId();
+				var folderId = CreateUUId();
+				var userId   = CreateUUId();
+
+				service.$( "getFolder", QueryNew( "id,label", "varchar,varchar", [ [ folderId, "Test folder" ] ] ) );
+				service.$( "areAssetsAllowedInFolder", true );
+				service.$( "getAsset", QueryNew( "original_title,file_name,asset_type,trashed_path,asset_folder,active_version", "varchar,varchar,varchar,varchar,varchar,varchar", [ [ "Test", "test", "png", "/trash.png", "folder", "" ] ] ) );
+				service.$( "_restoreAssociatedFiles" );
+				service.$( "_ensureUniqueTitle", "Test" );
+
+				service.restoreAssets( assetIds=[ assetId ], folderId=folderId, auditUserId=userId );
+
+				var auditCalls = service.$callLog()[ "$audit" ];
+
+				expect( ArrayLen( auditCalls ) ).toBe( 1 );
+				expect( auditCalls[ 1 ].action ).toBe( "restore_assets" );
+				expect( auditCalls[ 1 ].userId ).toBe( userId );
+				expect( auditCalls[ 1 ].detail ).toBe( { assetIds=[ assetId ], folderId=folderId } );
+			} );
+
+			it( "should record the logged in admin user when no admin user is supplied", function(){
+				var service = _getServiceForDeletion();
+				var assetId = CreateUUId();
+				var userId  = CreateUUId();
+
+				service.$( "$getAdminLoggedInUserId", userId );
+				mockAssetDao.$( "selectData", QueryNew( "id,storage_path,title,asset_folder,active_version", "varchar,varchar,varchar,varchar,varchar", [ [ assetId, "/test.png", "Test", "folder", "" ] ] ) );
+
+				service.trashAsset( assetId );
+
+				expect( service.$callLog()[ "$audit" ][ 1 ].userId ).toBe( userId );
+			} );
+		} );
+
 		describe( "Folder upload restrictions when no folder in the chain sets a max file size", function(){
 
 			it( "should fall back to the configured system default max file size", function(){
@@ -650,6 +742,29 @@ component extends="testbox.system.BaseSpec"{
 		} );
 	}
 
+
+	private any function _getServiceForDeletion() {
+		var service             = _getService();
+		var mockStorageProvider = CreateStub();
+
+		mockStorageProvider.$( "softDeleteObject", "/trash.png" );
+		mockStorageProvider.$( "deleteObject" );
+		mockStorageProvider.$( "restoreObject" );
+
+		service.$( "$audit" );
+		service.$( "$raiseError" );
+		service.$( "isAssetAccessRestricted", false );
+		service.$( "getStorageProviderForFolder", mockStorageProvider );
+		service.$( "_deleteAssociatedFiles" );
+		mockAssetDao.$( "updateData", 1 );
+		mockAssetDao.$( "deleteData", 1 );
+		mockAssetVersionDao.$( "updateData", 1 );
+		mockAssetVersionDao.$( "deleteData", 1 );
+		mockAssetDerivativeDao.$( "updateData", 1 );
+		mockAssetDerivativeDao.$( "deleteData", 1 );
+
+		return service;
+	}
 
 	private any function _getService( string defaultMaxFileSize="10" ) {
 		mockDefaultStorageProvider     = CreateStub();

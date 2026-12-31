@@ -360,10 +360,12 @@ component displayName="Admin login service" {
 				sendResetCmsPasswordEmail( userId=userRecord.id, resetToken=resetToken );
 
 				$audit(
-					  userId = userRecord.id
-					, source = "login"
-					, action = "password_reset_instructions_sent"
-					, type   = "user"
+					  source         = "login"
+					, action         = "password_reset_instructions_sent"
+					, type           = "user"
+					, recordId       = userRecord.id
+					, userIp         = arguments.ipAddress
+					, allowAnonymous = true
 				);
 
 				sent = true;
@@ -377,6 +379,7 @@ component displayName="Admin login service" {
 				, action = "login_method_denied"
 				, type   = "user"
 				, detail = { login_provider="preside", context="password_reset" }
+				, userIp = arguments.ipAddress
 			);
 			_raiseAdminLoginSecurityAlert(
 				  eventType = "login_method_denied"
@@ -606,10 +609,11 @@ component displayName="Admin login service" {
 		);
 
 		$audit(
-			  userId   = arguments.userId
-			, source   = "login"
-			, action   = "password_reset_instructions_sent"
-			, type     = "user"
+			  source         = "login"
+			, action         = "password_reset_instructions_sent"
+			, type           = "user"
+			, recordId       = arguments.userId
+			, allowAnonymous = true
 		);
 
 		return true;

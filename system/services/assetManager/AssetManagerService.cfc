@@ -1058,6 +1058,7 @@ component displayName="AssetManager Service" {
 		, required string toFolder
 		,          any    logger
 		,          any    progress
+		,          string auditUserId = $getAdminLoggedInUserId()
 	) {
 		var canLog      = StructKeyExists( arguments, "logger" );
 		var canInfo     = canLog && arguments.logger.canInfo();
@@ -1114,9 +1115,10 @@ component displayName="AssetManager Service" {
 			}
 
 			$audit(
-				  action = "move_assets"
+				  userId = arguments.auditUserId
+				, action = "move_assets"
 				, type   = "assetmanager"
-				, detail = arguments
+				, detail = { assetIds=arguments.assetIds, toFolder=arguments.toFolder }
 			);
 
 			return result;
@@ -1128,9 +1130,10 @@ component displayName="AssetManager Service" {
 	public boolean function restoreAssets(
 		  required array   assetIds
 		, required string  folderId
-		,          boolean skipErrors = false
+		,          boolean skipErrors  = false
 		,          any     logger
 		,          any     progress
+		,          string  auditUserId = $getAdminLoggedInUserId()
 	) {
 		var folder             = getFolder( arguments.folderId );
 		var assetCount         = ArrayLen( arguments.assetIds );
@@ -1207,9 +1210,10 @@ component displayName="AssetManager Service" {
 
 			if ( restoredAssetCount ) {
 				$audit(
-					  action = "restore_assets"
+					  userId = arguments.auditUserId
+					, action = "restore_assets"
 					, type   = "assetmanager"
-					, detail = arguments
+					, detail = { assetIds=arguments.assetIds, folderId=arguments.folderId }
 				);
 			}
 
@@ -1583,7 +1587,7 @@ component displayName="AssetManager Service" {
 		return internalUrl;
 	}
 
-	public boolean function trashAsset( required string id ) {
+	public boolean function trashAsset( required string id, string auditUserId=$getAdminLoggedInUserId() ) {
 		var assetDao    = _getAssetDao();
 		var asset       = assetDao.selectData( id=arguments.id, selectFields=[ "id", "storage_path", "title", "asset_folder", "active_version" ] );
 		var private     = isAssetAccessRestricted( arguments.id );
@@ -1630,7 +1634,8 @@ component displayName="AssetManager Service" {
 
 		for( var a in asset ) { var auditDetail = a; }
 		$audit(
-			  action   = "trash_asset"
+			  userId   = arguments.auditUserId
+			, action   = "trash_asset"
 			, type     = "assetmanager"
 			, detail   = auditDetail
 			, recordId = auditDetail.id
@@ -1639,7 +1644,7 @@ component displayName="AssetManager Service" {
 		return result;
 	}
 
-	public boolean function permanentlyDeleteAsset( required string id ) {
+	public boolean function permanentlyDeleteAsset( required string id, string auditUserId=$getAdminLoggedInUserId() ) {
 		var assetDao    = _getAssetDao();
 		var asset       = assetDao.selectData( id=arguments.id, selectFields=[ "id", "trashed_path", "title", "asset_folder" ] );
 		var trashedPath = "";
@@ -1661,7 +1666,8 @@ component displayName="AssetManager Service" {
 
 		for( var a in asset ) { var auditDetail = a; }
 		$audit(
-			  action   = "permanently_delete_asset"
+			  userId   = arguments.auditUserId
+			, action   = "permanently_delete_asset"
 			, type     = "assetmanager"
 			, detail   = auditDetail
 			, recordId = auditDetail.id
